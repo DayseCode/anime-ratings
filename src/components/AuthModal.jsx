@@ -10,6 +10,12 @@ export default function AuthModal({ onClose }) {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
 
+  const switchMode = (m) => {
+    setMode(m)
+    setError('')
+    setInfo('')
+  }
+
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
@@ -63,9 +69,9 @@ export default function AuthModal({ onClose }) {
         </form>
         <p className="switch">
           {mode === 'login' ? (
-            <>No account? <a onClick={() => setMode('signup')}>Sign up</a></>
+            <>No account? <a onClick={() => switchMode('signup')}>Sign up</a></>
           ) : (
-            <>Already registered? <a onClick={() => setMode('login')}>Log in</a></>
+            <>Already registered? <a onClick={() => switchMode('login')}>Log in</a></>
           )}
         </p>
       </div>

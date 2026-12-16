@@ -58,6 +58,7 @@ export default function AnimeThemesImport({ data, onAdd, onPreview, previewUrl }
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
   const [found, setFound] = useState(null) // null = not searched yet
+  const [searched, setSearched] = useState('') // the text `found` belongs to
   const [current, setCurrent] = useState(null) // the anime whose themes are shown
   const [rows, setRows] = useState([]) // [{ ...theme, title, opt, checked }]
   const [msg, setMsg] = useState(null)
@@ -96,6 +97,7 @@ export default function AnimeThemesImport({ data, onAdd, onPreview, previewUrl }
       if (id !== reqId.current) return
       const list = json.anime || json.data || []
       setFound(list)
+      setSearched(text)
       if (list.length === 1) open(list[0])
     } catch (err) {
       if (id !== reqId.current) return
@@ -148,7 +150,7 @@ export default function AnimeThemesImport({ data, onAdd, onPreview, previewUrl }
         <button className="btn primary" disabled={busy || !q.trim()}>{busy ? 'Searching…' : 'Search'}</button>
       </form>
 
-      {found && found.length === 0 && <p className="muted">Nothing found for “{q.trim()}”.</p>}
+      {found && found.length === 0 && <p className="muted">Nothing found for “{searched}”.</p>}
       {found && found.length > 1 && (
         <div className="at-anime">
           {found.map((a) => (

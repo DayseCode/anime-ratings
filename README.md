@@ -16,6 +16,8 @@ git --version
 ## 1. Supabase (database)
 1. https://supabase.com -> New project (remember the database password, pick a region near you).
 2. **SQL Editor -> New query**, paste all of `supabase/schema.sql`, press **Run**.
+   Then do the same with `supabase/realtime.sql` (live updates without refreshing the page).
+   `logs.sql` and `adb_link.sql` are already included in `schema.sql`: they are only for older databases.
 3. **Authentication -> Sign In / Providers -> Email -> turn OFF "Confirm email"**
    (otherwise friends must click an email link, and the free built-in mailer is limited to a few emails per hour).
 4. **Project Settings -> API** (or "API Keys"). Copy:
@@ -36,6 +38,8 @@ npm run import
 ```
 It uploads 16 columns (people), 962 OPs, 240 EDs, 38 Inserts and ~8,300 scores.
 (`scripts/seed.json` was generated from your Excel file.)
+
+Then run `supabase/half_steps.sql` in the SQL Editor: it rounds the imported scores to steps of 0.5, like the website does.
 
 ## 4. Run locally
 ```

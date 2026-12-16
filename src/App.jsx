@@ -18,6 +18,32 @@ import { applySkin, isSkin } from './skins.js'
 
 const PAGE = 200
 const DEFAULT_SORT = { key: 'title', dir: 'asc' } // A-Z by name, "OP2" before "OP10"
+const ECHO_MS = 10000 // how long to wait for the realtime echo of my own edit
+
+const asVideoSource = (v) => (v === 'v' || v === 'a' ? v : 'yt')
+const isOn = (v) => v === true
+
+/* A setting saved in the account (so it works on every device): shown at once, undone if saving fails. */
+function useAccountPref(session, key, parse, notify) {
+  const saved = parse(session?.user?.user_metadata?.[key])
+  const [value, setValue] = useState(saved)
+  useEffect(() => setValue(saved), [saved])
+  const ref = useRef(value)
+  ref.current = value
+  const change = useCallback(
+    async (next) => {
+      const before = ref.current
+      setValue(next)
+      const { error } = await supabase.auth.updateUser({ data: { [key]: next } })
+      if (error) {
+        setValue(before)
+        notify(`Not saved: ${error.message}`)
+      }
+    },
+    [key, notify]
+  )
+  return [value, change]
+}
 
 export default function App() {
   const [session, setSession] = useState(null)
@@ -74,7 +100,7 @@ export default function App() {
     []
   )
   const headRef = useRef(null)
-  const recentLocal = useRef(new Map()) // my own recent edits (to ignore their echo)
+  const recentLocal = useRef(new Map()) // my own recent edits per cell: [{ value, t }] (to ignore their echo)
   const pendingLive = useRef([]) // score changes from other people, applied once per second
   const liveTimer = useRef(null)
 
@@ -116,8 +142,11 @@ export default function App() {
   const userId = session?.user?.id ?? null
 
   useEffect(() => {
-    if (!userId) return setProfile(null)
-    supabase.from('profiles').select('*').eq('id', userId).maybeSingle().then(({ data }) => setProfile(data))
+    setProfile(null) // never keep the previous account's rights
+    if (!userId) return
+    let stale = false
+    supabase.from('profiles').select('*').eq('id', userId).maybeSingle().then(({ data }) => { if (!stale) setProfile(data) })
+    return () => { stale = true }
   }, [userId])
 
   const isAdmin = Boolean(profile?.is_admin)
@@ -158,8 +187,14 @@ export default function App() {
         const row = p.eventType === 'DELETE' ? p.old : p.new
         if (!row || row.song_id == null || row.rater_id == null) return
         const value = p.eventType === 'DELETE' ? null : Number(row.score)
-        const mine = recentLocal.current.get(`${row.song_id}:${row.rater_id}`)
-        if (mine && Date.now() - mine.t < 10000 && mine.value === value) return // echo of my own edit
+        // echo of my own edit: every recent value counts, so 5 -> 7 in quick succession does not flip back to 5
+        const cell = `${row.song_id}:${row.rater_id}`
+        const mine = (recentLocal.current.get(cell) ?? []).filter((e) => Date.now() - e.t < ECHO_MS)
+        const echo = mine.findIndex((e) => e.value === value)
+        if (echo !== -1) mine.splice(echo, 1)
+        if (mine.length) recentLocal.current.set(cell, mine)
+        else recentLocal.current.delete(cell)
+        if (echo !== -1) return
         pendingLive.current.push({ songId: row.song_id, raterId: row.rater_id, value })
         if (!liveTimer.current) liveTimer.current = setTimeout(flush, 1000) // batch: at most 1 update / second
       })
@@ -229,7 +264,9 @@ export default function App() {
     async (songId, raterId, value, kind = tab) => {
       // guests and users without their own column can never write anything
       if (!userId || (!isAdmin && raterId !== myRaterId)) return
-      recentLocal.current.set(`${songId}:${raterId}`, { value: value ?? null, t: Date.now() })
+      const cell = `${songId}:${raterId}`
+      recentLocal.current.set(cell, [...(recentLocal.current.get(cell) ?? []), { value: value ?? null, t: Date.now() }])
+      pendingLive.current = pendingLive.current.filter((c) => c.songId !== songId || c.raterId !== raterId) // my edit is newer
       setData((d) => ({
         ...d,
         [kind]: d[kind].map((s) => {
@@ -274,7 +311,8 @@ export default function App() {
   const addSong = useCallback(async (row) => {
     const { data: created, error } = await supabase.from('songs').insert(row).select(SONG_COLUMNS).single()
     if (error) return error.message
-    setData((d) => ({ ...d, [row.kind]: [...d[row.kind], normalizeSong(created)] }))
+    // the realtime event may have added it already
+    setData((d) => (d[row.kind].some((s) => s.id === created.id) ? d : { ...d, [row.kind]: [...d[row.kind], normalizeSong(created)] }))
     return null
   }, [])
 
@@ -285,8 +323,6 @@ export default function App() {
     setData((d) => ({ ...d, [u.kind]: d[u.kind].map((s) => (s.id === id ? { ...s, ...u } : s)) }))
     return null
   }, [])
-
-  const openEdit = useCallback((song) => setEditing(song), [])
 
   /* ---------- column visibility / order (saved in this browser only) ---------- */
   const [colCfg, setColCfg] = useState(() => {
@@ -352,100 +388,49 @@ export default function App() {
   )
 
   /* ---------- sort (local to this browser) ---------- */
-  const myRaterIdRef = useRef(myRaterId)
-  myRaterIdRef.current = myRaterId
-  const onSort = useCallback((key) => {
-    if (blindRef.current && myRaterIdRef.current != null && (key === 'avg' || (key.startsWith('r:') && key !== `r:${myRaterIdRef.current}`))) return
+  const onSort = (key) => {
+    if (!sortAllowed(key)) return
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: ['title', 'author', 'song'].includes(key) ? 'asc' : 'desc' }))
-  }, [])
+  }
+  const openTab = (kind) => {
+    // only Inserts have Author / Song columns
+    if (kind !== 'INSERT' && (sort.key === 'author' || sort.key === 'song')) setSort(DEFAULT_SORT)
+    setTab(kind)
+    setView('songs')
+  }
 
   const rows = useMemo(() => {
     let list = data[tab]
     const q = search.trim().toLowerCase()
     if (q) list = list.filter((s) => [s.title, s.author, s.song].some((x) => (x || '').toLowerCase().includes(q)))
     if (onlyUnrated && myRaterId) list = list.filter((s) => s.scores[myRaterId] == null)
-    if (sort.key) {
-      const mul = sort.dir === 'asc' ? 1 : -1
-      const isText = sort.key === 'title' || sort.key === 'author' || sort.key === 'song'
-      const val = (s) => (sort.key === 'avg' ? s.avg : s.scores[sort.key.slice(2)] ?? null)
-      list = [...list].sort((a, b) => {
-        if (isText) {
-          const t1 = a[sort.key] ?? '', t2 = b[sort.key] ?? ''
-          if (!t1 && t2) return 1 // empty values always last
-          if (t1 && !t2) return -1
-          return (compareText(t1, t2) || compareText(a.song, b.song) || a.id - b.id) * mul
-        }
-        const x = val(a), y = val(b)
-        if (x == null && y == null) return 0
-        if (x == null) return 1
-        if (y == null) return -1
-        return (x < y ? -1 : x > y ? 1 : 0) * mul
-      })
-    }
-    return list
+    const mul = sort.dir === 'asc' ? 1 : -1
+    const isText = sort.key === 'title' || sort.key === 'author' || sort.key === 'song'
+    const val = (s) => (sort.key === 'avg' ? s.avg : s.scores[sort.key.slice(2)] ?? null)
+    return [...list].sort((a, b) => {
+      if (isText) {
+        const t1 = a[sort.key] ?? '', t2 = b[sort.key] ?? ''
+        if (!t1 && t2) return 1 // empty values always last
+        if (t1 && !t2) return -1
+        return (compareText(t1, t2) || compareText(a.song, b.song) || a.id - b.id) * mul
+      }
+      const x = val(a), y = val(b)
+      if (x == null && y == null) return 0
+      if (x == null) return 1
+      if (y == null) return -1
+      return (x - y) * mul
+    })
   }, [data, tab, search, onlyUnrated, myRaterId, sort])
 
   useEffect(() => setShowAll(false), [tab, search, onlyUnrated, sort])
 
-  /* ---------- preferred video source (saved in the account, works on every device) ---------- */
-  const metaSource = ['v', 'a'].includes(session?.user?.user_metadata?.video_source) ? session.user.user_metadata.video_source : 'yt'
-  const [videoPref, setVideoPref] = useState(metaSource)
-  useEffect(() => setVideoPref(metaSource), [metaSource])
+  /* ---------- preferences saved in the account ---------- */
+  const [videoPref, changeVideoSource] = useAccountPref(session, 'video_source', asVideoSource, notify)
   const prefRef = useRef(videoPref)
   prefRef.current = videoPref
-  // "hide the average in the full-screen player": saved in the account too
-  const metaHideAvg = session?.user?.user_metadata?.hide_avg === true
-  const [hideAvg, setHideAvg] = useState(metaHideAvg)
-  useEffect(() => setHideAvg(metaHideAvg), [metaHideAvg])
-  const hideAvgRef = useRef(hideAvg)
-  hideAvgRef.current = hideAvg
-  const toggleHideAvg = useCallback(async () => {
-    const before = hideAvgRef.current
-    setHideAvg(!before)
-    const { error } = await supabase.auth.updateUser({ data: { hide_avg: !before } })
-    if (error) {
-      setHideAvg(before)
-      notify(`Not saved: ${error.message}`)
-    }
-  }, [notify])
-
-  // "auto-play the next song when one ends": off by default, each user chooses (saved in the account)
-  const metaAutoNext = session?.user?.user_metadata?.autoplay_next === true
-  const [autoNext, setAutoNext] = useState(metaAutoNext)
-  useEffect(() => setAutoNext(metaAutoNext), [metaAutoNext])
-  const autoNextRef = useRef(autoNext)
-  autoNextRef.current = autoNext
-  const changeAutoNext = useCallback(
-    async (value) => {
-      const before = autoNextRef.current
-      setAutoNext(value)
-      const { error } = await supabase.auth.updateUser({ data: { autoplay_next: value } })
-      if (error) {
-        setAutoNext(before)
-        notify(`Not saved: ${error.message}`)
-      }
-    },
-    [notify]
-  )
-
-  // "blind mode": hide other people's scores / the average on songs I have not rated yet (off by default, saved in the account)
-  const metaBlind = session?.user?.user_metadata?.blind_mode === true
-  const [blind, setBlind] = useState(metaBlind)
-  useEffect(() => setBlind(metaBlind), [metaBlind])
-  const blindRef = useRef(blind)
-  blindRef.current = blind
-  const changeBlind = useCallback(
-    async (value) => {
-      const before = blindRef.current
-      setBlind(value)
-      const { error } = await supabase.auth.updateUser({ data: { blind_mode: value } })
-      if (error) {
-        setBlind(before)
-        notify(`Not saved: ${error.message}`)
-      }
-    },
-    [notify]
-  )
+  const [hideAvg, changeHideAvg] = useAccountPref(session, 'hide_avg', isOn, notify) // hide the average in the full-screen player
+  const [autoNext, changeAutoNext] = useAccountPref(session, 'autoplay_next', isOn, notify) // auto-play the next song when one ends
+  const [blind, changeBlind] = useAccountPref(session, 'blind_mode', isOn, notify) // hide others' scores / the average until I rate a song
   const blindOn = blind && myRaterId != null
 
   // while blind mode is on, sorting by Avg or by someone else's column would leak the scores
@@ -454,22 +439,24 @@ export default function App() {
     if (!sortAllowed(sort.key)) setSort(DEFAULT_SORT)
   }, [sortAllowed, sort.key])
 
-  const changeVideoSource = useCallback(
-    async (value) => {
-      const before = prefRef.current
-      setVideoPref(value)
-      const { error } = await supabase.auth.updateUser({ data: { video_source: value } })
-      if (error) {
-        setVideoPref(before)
-        notify(`Not saved: ${error.message}`)
-      }
-    },
-    [notify]
-  )
-
   /* ---------- player ---------- */
-  const rowsRef = useRef([])
-  rowsRef.current = rows
+  const playlist = useMemo(() => rows.filter(hasLink), [rows])
+  const playlistRef = useRef(playlist)
+  playlistRef.current = playlist
+  // where the playing song was last seen in the list: with "Only songs I haven't rated" on, a song
+  // leaves the list as soon as it is rated, and "next" must go on from there, not from the top
+  const lastPos = useRef({ id: null, i: 0 })
+  useEffect(() => { lastPos.current = { id: null, i: 0 } }, [tab, search, onlyUnrated, sort])
+  useEffect(() => {
+    const i = track ? playlist.findIndex((s) => s.id === track.song.id) : -1
+    if (i !== -1) lastPos.current = { id: track.song.id, i }
+  }, [playlist, track])
+  // index of the first song after the given one
+  const indexAfter = useCallback((id) => {
+    const i = playlistRef.current.findIndex((s) => s.id === id)
+    if (i !== -1) return i + 1
+    return lastPos.current.id === id ? lastPos.current.i : 0
+  }, [])
 
   const playSong = useCallback((song) => {
     setTrack({ song, src: pickSource(song, prefRef.current) })
@@ -485,13 +472,16 @@ export default function App() {
   const step = useCallback((dir) => {
     setTrack((t) => {
       if (!t || t.song.preview) return t
-      const list = rowsRef.current.filter((s) => hasLink(s))
-      const i = list.findIndex((s) => s.id === t.song.id)
-      const next = i === -1 ? list[dir > 0 ? 0 : list.length - 1] : list[i + dir]
+      const list = playlistRef.current
+      const after = indexAfter(t.song.id)
+      const inList = list[after - 1]?.id === t.song.id
+      const before = inList ? after - 2 : (after || list.length) - 1
+      const next = list[dir > 0 ? after : before]
       return next ? { song: next, src: pickSource(next, prefRef.current) } : t
     })
-  }, [])
+  }, [indexAfter])
   const next = useCallback(() => step(1), [step])
+  const prev = useCallback(() => step(-1), [step])
   const trackRef = useRef(null)
   trackRef.current = track
   const liveSong = useMemo(() => {
@@ -514,29 +504,23 @@ export default function App() {
 
   // jump to the next song (in the list you are looking at) that I have not rated; returns false if none
   const nextUnrated = useCallback(() => {
-    if (myRaterId == null) return false
-    const list = rowsRef.current.filter((s) => hasLink(s))
+    const list = playlistRef.current
     const cur = trackRef.current?.song.id
-    const i = list.findIndex((s) => s.id === cur)
-    for (let k = 1; k <= list.length; k++) {
-      const s = list[(i + k + list.length) % list.length]
-      if (s.id !== cur && s.scores[myRaterId] == null) {
-        setTrack({ song: s, src: pickSource(s, prefRef.current) })
-        return true
-      }
-    }
-    return false
-  }, [myRaterId])
-  // random playable song from the current list that I have not rated (any playable one if I have no column); false if none
+    const from = indexAfter(cur)
+    const s = [...list.slice(from), ...list.slice(0, from)].find((x) => x.id !== cur && x.scores[myRaterId] == null)
+    if (!s) return false
+    playSong(s)
+    return true
+  }, [myRaterId, indexAfter, playSong])
+
+  // random song from the current list that I have not rated; returns false if none
   const shuffle = useCallback(() => {
     const cur = trackRef.current?.song.id
-    const pool = rowsRef.current.filter((s) => hasLink(s) && s.id !== cur && (myRaterId == null || s.scores[myRaterId] == null))
+    const pool = playlistRef.current.filter((s) => s.id !== cur && s.scores[myRaterId] == null)
     if (!pool.length) return false
-    const s = pool[Math.floor(Math.random() * pool.length)]
-    setTrack({ song: s, src: pickSource(s, prefRef.current) })
+    playSong(pool[Math.floor(Math.random() * pool.length)])
     return true
-  }, [myRaterId])
-  const prev = useCallback(() => step(-1), [step])
+  }, [myRaterId, playSong])
   const setSource = useCallback((src) => setTrack((t) => (t ? { ...t, src } : t)), [])
   const closePlayer = useCallback(() => setTrack(null), [])
 
@@ -562,7 +546,7 @@ export default function App() {
         <header className="topbar">
           <nav className="tabs">
             {KINDS.map((k) => (
-              <button key={k.key} className={onSongs && tab === k.key ? 'on' : ''} onClick={() => { setTab(k.key); setView('songs') }}>
+              <button key={k.key} className={onSongs && tab === k.key ? 'on' : ''} onClick={() => openTab(k.key)}>
                 {k.label} <span className="count">{data[k.key].length}</span>
               </button>
             ))}
@@ -654,7 +638,7 @@ export default function App() {
             blind={blindOn}
             onSort={onSort}
             onSave={saveScore}
-            onEdit={openEdit}
+            onEdit={setEditing}
             onPlay={playSong}
           />
           {!showAll && rows.length > PAGE && (
@@ -676,7 +660,7 @@ export default function App() {
             column: myRater?.name,
             hint: track.song.preview ? 'Preview of a song that has not been added yet.' : session ? 'Ask an admin to link your account to a rating column to rate songs.' : 'Log in to rate songs.',
             hideAvg,
-            onToggleAvg: toggleHideAvg,
+            onToggleAvg: () => changeHideAvg(!hideAvg),
             onRate: rateCurrent,
             onNextUnrated: nextUnrated,
             onShuffle: shuffle,
@@ -705,7 +689,7 @@ export default function App() {
           raters={raters}
           reloadRaters={reloadRaters}
           onAdd={addSong}
-          onEdit={openEdit}
+          onEdit={setEditing}
           onPreview={previewSong}
           previewUrl={track?.song.preview ? track.song.vlink_url : null}
           onClose={() => { setShowAdmin(false); previewSong(null) }}

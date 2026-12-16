@@ -21,6 +21,24 @@ function Value({ show, v }) {
 
 const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(2)}`)
 
+function SongCell({ s, showKind, onPlay }) {
+  const label = s.song ? `${s.title} – ${s.song}` : s.title
+  return (
+    <td className="st-name st-song">
+      {showKind && <span className="muted st-kind">{BADGE[s.kind]}</span>}
+      {hasLink(s.ref) ? <button className="tm-link" onClick={() => onPlay(s.ref)} title="Play">{label}</button> : label}
+    </td>
+  )
+}
+
+function Seg({ value, onChange, options }) {
+  return (
+    <div className="seg st-seg" role="group">
+      {options.map(([k, l]) => <button key={k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>{l}</button>)}
+    </div>
+  )
+}
+
 /* "Insights": song rankings and strict vs generous (one shared scope switch) */
 function Insights({ ins, myRaterId, onPlay }) {
   const [scope, setScope] = useState('ALL')
@@ -51,23 +69,6 @@ function Insights({ ins, myRaterId, onPlay }) {
     return list.sort((a, b) => val(b) - val(a) || b.n - a.n || compareText(a.name, b.name))
   }, [cur, peopleSort])
 
-  const label = (s) => (s.song ? `${s.title} – ${s.song}` : s.title)
-  const SongCell = ({ s }) => (
-    <td className="st-name st-song">
-      {scope === 'ALL' && <span className="muted st-kind">{BADGE[s.kind]}</span>}
-      {onPlay && hasLink(s) ? (
-        <button className="tm-link" onClick={() => onPlay(s.ref)} title="Play">{label(s)}</button>
-      ) : (
-        label(s)
-      )}
-    </td>
-  )
-  const Seg = ({ value, onChange, options }) => (
-    <div className="seg st-seg" role="group">
-      {options.map(([k, l]) => <button key={k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>{l}</button>)}
-    </div>
-  )
-
   return (
     <section className="st-insights">
       <div className="st-head">
@@ -93,7 +94,7 @@ function Insights({ ins, myRaterId, onPlay }) {
                 {top.map((s, i) => (
                   <tr key={s.id}>
                     <td className="st-rank"><span className={`st-place p${topMode === 'best' && i < 3 ? i + 1 : ''}`}>{i + 1}</span></td>
-                    <SongCell s={s} />
+                    <SongCell s={s} showKind={scope === 'ALL'} onPlay={onPlay} />
                     <td className="st-num"><span className="pill" style={{ '--h': scoreHue(s.avg) }}>{s.avg.toFixed(2)}</span></td>
                     <td className="st-num">{s.n}</td>
                   </tr>
@@ -117,7 +118,7 @@ function Insights({ ins, myRaterId, onPlay }) {
                 {spread.map((s, i) => (
                   <tr key={s.id}>
                     <td className="st-rank"><span className="st-place">{i + 1}</span></td>
-                    <SongCell s={s} />
+                    <SongCell s={s} showKind={scope === 'ALL'} onPlay={onPlay} />
                     <td className="st-num">{s.min.toFixed(1)} – {s.max.toFixed(1)}</td>
                     <td className="st-num strong">±{s.std.toFixed(2)}</td>
                     <td className="st-num">{s.avg.toFixed(2)}</td>

@@ -25,11 +25,16 @@ let ytPromise = null
 function loadYT() {
   if (window.YT && window.YT.Player) return Promise.resolve(window.YT)
   if (!ytPromise) {
-    ytPromise = new Promise((resolve) => {
+    ytPromise = new Promise((resolve, reject) => {
       const prev = window.onYouTubeIframeAPIReady
       window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(window.YT) }
       const s = document.createElement('script')
       s.src = 'https://www.youtube.com/iframe_api'
+      s.onerror = () => { // offline / ad blocker: let the next song try again
+        ytPromise = null
+        s.remove()
+        reject(new Error('YouTube is not reachable'))
+      }
       document.head.appendChild(s)
     })
   }
@@ -144,7 +149,7 @@ function YouTubeEngine({ videoId, volume, muted, ctrl, onState, onEnded }) {
           onError: () => onState({ playing: false, error: 'YouTube does not allow embedding this video.' }),
         },
       })
-    })
+    }).catch(() => { if (!dead) onState({ playing: false, error: 'The YouTube player could not be loaded.' }) })
     ctrl.current = {
       toggle: () => {
         const p = player.current
@@ -300,15 +305,19 @@ export default function Player({ track, liveSong, rating, autoNext, onClose, onN
     setPs({ playing: false, time: 0, duration: 0, error: null })
   }, [current?.url])
 
-  // if YouTube refuses to play, fall back to the other link automatically
-  useEffect(() => {
-    const other = sources.find((s) => s.key !== 'yt')
-    if (ps.error && current?.key === 'yt' && other) onSource(other.key)
-  }, [ps.error]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const ytId = current?.key === 'yt' ? youtubeId(current.url) : null
+  const badLink = current?.key === 'yt' && !ytId
+
+  // if YouTube refuses to play (or the link is not a YouTube one), fall back to the other link automatically
+  const playOther = () => {
+    const other = sources.find((s) => s.key !== 'yt')
+    if (current?.key === 'yt' && other) onSource(other.key)
+  }
+  useEffect(() => { if (ps.error) playOther() }, [ps.error]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (badLink) playOther() }, [badLink, current?.url]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const title = song.song ? `${song.title} — ${song.song}` : song.title
-  const error = ps.error || (current?.key === 'yt' && !ytId ? 'Cannot read this YouTube link.' : null)
+  const error = ps.error || (badLink ? 'Cannot read this YouTube link.' : null)
 
   return (
     <div className={`player ${full ? 'full' : ''} ${track.song.preview ? 'preview' : ''}`} ref={rootRef}>
@@ -327,8 +336,8 @@ export default function Player({ track, liveSong, rating, autoNext, onClose, onN
         <button className="icon-btn" onClick={onClose} title="Close player"><Icon name="close" fallback="✕" /></button>
       </div>
 
-<div className="p-screen" onDoubleClick={toggleFull} onClick={(e) => { if (!e.target.closest('.p-cover')) ctrl.current?.toggle() }}>
-        {current?.key === 'yt' && ytId && (
+      <div className="p-screen" onDoubleClick={toggleFull} onClick={(e) => { if (!e.target.closest('.p-cover')) ctrl.current?.toggle() }}>
+        {ytId && (
           <YouTubeEngine key={current.url} videoId={ytId} volume={volume} muted={muted} ctrl={ctrl} onState={merge} onEnded={autoNext ? onNext : undefined} />
         )}
         {(current?.key === 'v' || current?.key === 'a') && (

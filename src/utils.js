@@ -12,12 +12,6 @@ export const isYoutube = (u) => /(youtube\.com|youtu\.be)/i.test(u || '')
 // Keep the hue calculation cheap; CSS controls theme-specific saturation and lightness.
 export const scoreHue = (s) => Math.round(((Math.min(10, Math.max(1, Number(s) || 1)) - 1) / 9) * 120)
 
-// red (1) -> yellow (5.5) -> green (10)
-export const scoreColor = (s) => {
-  const x = Math.min(10, Math.max(1, s))
-  return `hsl(${Math.round(((x - 1) / 9) * 120)} 55% 30%)`
-}
-
 export function stats(scores) {
   const vals = Object.values(scores)
   const n = vals.length

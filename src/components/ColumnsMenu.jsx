@@ -6,6 +6,8 @@ export default function ColumnsMenu({ items, hidden, onToggle, onMove, onReset, 
   const [open, setOpen] = useState(false)
   const [dragKey, setDragKey] = useState(null)
   const ref = useRef(null)
+  const moveRef = useRef(onMove) // a drag spans many renders and must always use the current order
+  moveRef.current = onMove
 
   useEffect(() => {
     if (!open) return
@@ -22,7 +24,7 @@ export default function ColumnsMenu({ items, hidden, onToggle, onMove, onReset, 
     const move = (ev) => {
       const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-colkey]')
       const over = el?.dataset.colkey
-      if (over && over !== key) onMove(key, over)
+      if (over && over !== key) moveRef.current(key, over)
     }
     const up = () => {
       window.removeEventListener('pointermove', move)

@@ -27,12 +27,8 @@ export default function RatePanel({ song, raterId, column, hint, hideAvg, onTogg
     if (parsed !== mine) onRate(parsed)
   }
 
-  const next = () => {
-    if (!onNextUnrated()) flash('No unrated songs left in this list')
-  }
-
-  const shuffle = () => {
-    if (!onShuffle()) flash('No unrated songs left in this list')
+  const jump = (go) => () => {
+    if (!go()) flash('No unrated songs left in this list')
   }
   const blindHidden = Boolean(blind) && mine == null // blind mode: no average until I rate this song
 
@@ -65,21 +61,19 @@ export default function RatePanel({ song, raterId, column, hint, hideAvg, onTogg
         )}
       </div>
       {!blindHidden && (
-      <button
-        className="p-rate-avg"
-        onClick={onToggleAvg}
-        title={hideAvg ? 'Show the average score' : 'Hide the average score (no spoilers)'}
-      >
-        <Icon name={hideAvg ? 'eye' : 'eye-off'} />
-        {hideAvg
-          ? `Avg #.# · ${song?.n ?? 0} vote${song?.n === 1 ? '' : 's'}`
-          : `Avg ${song?.avg != null ? song.avg.toFixed(2) : '—'} · ${song?.n ?? 0} vote${song?.n === 1 ? '' : 's'}`}
-      </button>
+        <button
+          className="p-rate-avg"
+          onClick={onToggleAvg}
+          title={hideAvg ? 'Show the average score' : 'Hide the average score (no spoilers)'}
+        >
+          <Icon name={hideAvg ? 'eye' : 'eye-off'} />
+          {`Avg ${hideAvg ? '#.#' : song?.avg != null ? song.avg.toFixed(2) : '—'} · ${song?.n ?? 0} vote${song?.n === 1 ? '' : 's'}`}
+        </button>
       )}
       {msg && <span className="p-rate-msg">{msg}</span>}
       <div className="p-rate-actions">
-        <button className="btn p-rate-shuffle" onClick={shuffle} title="Random song you haven’t rated">Shuffle</button>
-        <button className="btn primary p-rate-next" onClick={next}>Next unrated →</button>
+        <button className="btn p-rate-shuffle" onClick={jump(onShuffle)} title="Random song you haven’t rated">Shuffle</button>
+        <button className="btn primary p-rate-next" onClick={jump(onNextUnrated)}>Next unrated →</button>
       </div>
     </div>
   )

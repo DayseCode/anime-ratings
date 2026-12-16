@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase.js'
 
 const PAGE = 100
@@ -19,21 +19,27 @@ export default function LogsPage() {
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState('')
 
-  async function fetchPage(from, reset) {
+  const reqId = useRef(0)
+
+  // beforeId = null: the newest page; otherwise the rows older than that id
+  async function fetchPage(beforeId) {
+    const id = ++reqId.current
     setLoading(true)
     setError('')
-    let query = supabase.from('audit_log').select('*').order('id', { ascending: false }).range(from, from + PAGE - 1)
+    let query = supabase.from('audit_log').select('*').order('id', { ascending: false }).limit(PAGE)
+    if (beforeId != null) query = query.lt('id', beforeId)
     if (entity !== 'all') query = query.eq('entity', entity)
     const { data, error } = await query
+    if (id !== reqId.current) return // the filter was changed meanwhile
     if (error) setError(error.message.includes('audit_log') ? 'The log table is missing. Run supabase/logs.sql in the Supabase SQL Editor.' : error.message)
     else {
-      setRows((prev) => (reset ? data : [...prev, ...data]))
+      setRows((prev) => (beforeId == null ? data : [...prev, ...data]))
       setHasMore(data.length === PAGE)
     }
     setLoading(false)
   }
 
-  useEffect(() => { fetchPage(0, true) }, [entity]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchPage(null) }, [entity]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -48,7 +54,7 @@ export default function LogsPage() {
           {ENTITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
         <input className="search" placeholder="Filter by user or text…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" onClick={() => fetchPage(0, true)}>↻ Refresh</button>
+        <button className="btn" onClick={() => fetchPage(null)}>↻ Refresh</button>
       </div>
       {error && <div className="banner">{error}</div>}
       <div className="logs-wrap">
@@ -78,7 +84,7 @@ export default function LogsPage() {
         </table>
       </div>
       <div className="more">
-        {loading ? <span className="muted">Loading…</span> : hasMore && <button className="btn" onClick={() => fetchPage(rows.length, false)}>Load older</button>}
+        {loading ? <span className="muted">Loading…</span> : hasMore && <button className="btn" onClick={() => fetchPage(rows[rows.length - 1].id)}>Load older</button>}
       </div>
     </div>
   )

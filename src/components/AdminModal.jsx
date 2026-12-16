@@ -108,7 +108,7 @@ function SongsTab({ data, onAdd, onEdit, onPreview, previewUrl }) {
               <span className={`badge ${s.kind}`}>{BADGE[s.kind]}</span>
               <span className="r-title">
                 <b>{s.title}</b>
-                {s.kind === 'INSERT' && <em> — {s.author} · {s.song}</em>}
+                {(s.author || s.song) && <em> — {[s.author, s.song].filter(Boolean).join(' · ')}</em>}
                 <small> (id {s.id})</small>
               </span>
               <button className="icon-btn" title="Edit / delete" onClick={() => onEdit(s)}>✏</button>
@@ -147,7 +147,6 @@ function UsersTab({ raters, reloadRaters, currentUserId }) {
   async function createColumn(profile) {
     setErr('')
     const name = (profile.username || profile.email.split('@')[0]).trim()
-    await supabase.from('raters').update({ user_id: null }).eq('user_id', profile.id)
     const position = Math.max(-1, ...raters.map((r) => r.position)) + 1
     const { error } = await supabase.from('raters').insert({ name, position, user_id: profile.id })
     if (error) setErr(error.message)
@@ -155,6 +154,7 @@ function UsersTab({ raters, reloadRaters, currentUserId }) {
   }
 
   async function toggleAdmin(profile) {
+    setErr('')
     const { error } = await supabase.from('profiles').update({ is_admin: !profile.is_admin }).eq('id', profile.id)
     if (error) setErr(error.message)
     await load()

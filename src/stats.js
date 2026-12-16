@@ -21,7 +21,7 @@ export const AWARDS = [
   { key: 'wolf', icon: '/icons/awards/wolf.png', title: 'Lone Wolf', tagline: 'Walks their own path. The crowd? Never heard of it.', order: 'desc', get: (e) => e.off, show: 'off', needsMin: true, offOnly: true },
 ]
 
-const blank = () => ({ n: 0, sum: 0, sumSq: 0, tens: 0, ones: 0, halves: 0, offSum: 0, offN: 0 })
+const blank = () => ({ n: 0, sum: 0, sumSq: 0, tens: 0, ones: 0, offSum: 0, offN: 0 })
 
 export function computeStats(data, raters) {
   const people = new Map(
@@ -44,7 +44,6 @@ export function computeStats(data, raters) {
           a.sumSq += v * v
           if (v === 10) a.tens += 1
           if (v === 1) a.ones += 1
-          if (Math.round(v * 10) % 10 === 5) a.halves += 1 // ends in .5
           if (off != null) { a.offSum += off; a.offN += 1 }
         }
       }
@@ -65,7 +64,7 @@ export function computeStats(data, raters) {
         const a = p.byScope[scope]
         const avg = a.n ? a.sum / a.n : null
         return {
-          id: p.id, name: p.name, n: a.n, avg, tens: a.tens, ones: a.ones, halves: a.halves, halfShare: a.n ? a.halves / a.n : null,
+          id: p.id, name: p.name, n: a.n, avg, tens: a.tens, ones: a.ones,
           std: a.n ? Math.sqrt(Math.max(0, a.sumSq / a.n - avg * avg)) : null,
           off: a.offN ? a.offSum / a.offN : null, offN: a.offN,
         }
@@ -91,10 +90,10 @@ export function formatValue(show, v) {
     case 'off': return `${v.toFixed(2)} off`
     case 'tens': return `${v} × 10`
     case 'ones': return `${v} × 1`
-    case 'half': return `${Math.round(v * 100)}% halves`
     default: return String(v)
   }
 }
+
 /* ---------------------------------------------------------------------------------------------
    Insights (song rankings, strict vs generous) - also computed in the browser.
    One result per scope: ALL / OP / ED / INSERT.
@@ -125,7 +124,7 @@ export function computeInsights(data, raters) {
       }
       const avg = n ? total / n : null
       const entry = n
-        ? { id: song.id, kind, title: song.title, song: song.song, youtube_url: song.youtube_url, vlink_url: song.vlink_url, adb_url: song.adb_url, n, avg, std: Math.sqrt(Math.max(0, sq / n - avg * avg)), min, max, ref: song }
+        ? { id: song.id, kind, title: song.title, song: song.song, n, avg, std: Math.sqrt(Math.max(0, sq / n - avg * avg)), min, max, ref: song }
         : null
 
       for (const scope of ['ALL', kind]) {
