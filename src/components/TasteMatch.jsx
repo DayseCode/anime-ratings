@@ -102,12 +102,10 @@ export default function TasteMatch({ data, raters, myRaterId, onPlay, onClose })
                       return (
                         <tr key={d.song.id}>
                           <td className="l">
-                            <span className="muted">{BADGE[d.song.kind] || d.song.kind}</span>{' '}
-                            {playable ? (
-                              <button className="tm-link" onClick={() => onPlay(d.song)} title="Play">{label}</button>
-                            ) : (
-                              label
-                            )}
+                            <div className="tm-song">
+                              <span className="muted st-kind">{BADGE[d.song.kind]}</span>
+                              {playable ? <button className="tm-link" onClick={() => onPlay(d.song)} title="Play">{label}</button> : <span>{label}</span>}
+                            </div>
                           </td>
                           <td>{d.mine.toFixed(1)}</td>
                           <td>{fmt(d.others)}</td>

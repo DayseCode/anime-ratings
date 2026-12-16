@@ -7,6 +7,7 @@
 .tm-table th, .tm-table td { padding: 0.4286rem 0.7143rem; border-bottom: 1px solid var(--grid); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tm-table thead th { position: sticky; top: 0; z-index: 3; background: var(--panel2); color: var(--muted); font-size: 0.9286rem; font-weight: 600; border-bottom: 1px solid var(--line); }
 .tm-table th.l, .tm-table td.l { text-align: left; white-space: normal; }
+.tm-table .chip { white-space: nowrap; }
 .tm-link { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; text-align: left; }
 .tm-link:hover { color: var(--accent-2); text-decoration: underline; }
 .blind-ph { color: var(--muted); opacity: .6; letter-spacing: 0.1429rem; user-select: none; }
@@ -17,6 +18,7 @@ th.sortable.blind-off:hover { color: inherit; }
 .p-rate-shuffle { flex: none; white-space: nowrap; }
 @media (max-width: 760px) and (orientation: portrait) {
   .player.full .p-rate-actions { flex: 1 1 100%; margin-left: 0; }
+  .player.full .p-play { display: grid; place-items: center; width: 2.8571rem; height: 2.8571rem; border-radius: 50%; }
   .player.full .p-rate-actions .p-rate-next { flex: 1 1 auto; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
@@ -44,6 +46,19 @@ th.sortable.blind-off:hover { color: inherit; }
 .acct .acct-actions .btn { flex: 1 1 auto; width: auto; justify-content: center; white-space: nowrap; }
 
 /* ---- Add song ---- */
+.two-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 761px) {
+  /* the list is exactly as tall as the form, so the window scrolls only when the import is open */
+  .admin-left label:not(.radio), .admin-right label { margin: 0.7143rem 0 0.2857rem; }
+  .admin-right { display: flex; flex-direction: column; }
+  .admin-right .results { flex: 1 1 0; min-height: 0; max-height: none; margin-top: 0.7143rem; }
+}
+@media (min-width: 761px) and (max-height: 690px) { /* low screens: a tighter form */
+  .modal:has(.admin-grid) { padding-top: 1.1429rem; padding-bottom: 1.1429rem; }
+  .modal:has(.admin-grid) h2 { margin-bottom: 0.5714rem; }
+  .modal .at-import { margin-bottom: 0.5714rem; padding-top: 0.5714rem; padding-bottom: 0.5714rem; }
+  .modal .admin-left input:not([type]) { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+}
 .toolbar-right { display: flex; align-items: center; gap: 0.5714rem; }
 .radios.missing { outline: 2px solid var(--danger, #e5484d); outline-offset: 0.1429rem; border-radius: 0.2857rem; }
 
@@ -120,6 +135,62 @@ th.sortable.blind-off:hover { color: inherit; }
 .at-play { justify-content: center; flex: none; min-width: 4.2857rem; }
 /* the mini player stays above the Admin window while previewing an imported song */
 .player.preview:not(.full) { z-index: 70; }
+
+/* ---- Song table ---- */
+.links-in { display: flex; align-items: center; justify-content: center; gap: 0.2857rem; }
+.links-in .play-btn, .links-in .lk { flex: none; margin: 0; }
+.links-in .lk { padding: 2px 0; width: 1.4286rem; text-align: center; }
+.links-in .lk.yt, .one-link .links-in .lk { width: 2rem; }
+.links-in .lk.none, .links-in .play-btn:disabled { background: color-mix(in srgb, var(--muted) 22%, transparent); color: color-mix(in srgb, var(--muted) 75%, transparent); box-shadow: none; filter: none; transform: none; cursor: default; user-select: none; }
+@media (min-width: 761px) { .table-wrap.one-link { --w-links: 5.7143rem; } }
+.table-wrap td.empty { text-align: left; padding-left: calc(var(--w-num) + 0.6429rem); } /* the table can be wider than the window */
+.users .u-name { display: none; }
+.online-you { margin-left: 0.3571rem; }
+.tm-song { display: flex; align-items: baseline; }
+
+/* the resize corners of the mini player must not cover its buttons */
+.player:not(.full) .p-head > .icon-btn, .player:not(.full) .p-controls .icon-btn { position: relative; z-index: 8; }
+
+@media (max-width: 760px) {
+  /* all tabs fit (or at least show) next to the account buttons */
+  .topbar .tabs button { padding-left: 0.4286rem; padding-right: 0.4286rem; font-size: 0.9286rem; }
+  .logs .toolbar { gap: 0.5714rem; }
+  .tm-table th, .tm-table td { padding: 0.4286rem 0.3571rem; }
+  .tm-table thead th { white-space: normal; font-size: 0.8571rem; }
+  /* Users: the name goes under the email, so the table fits */
+  .users .u-name { display: block; color: var(--muted); }
+  .users th:nth-child(2), .users td:nth-child(2) { display: none; }
+  .users td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  .users th:nth-child(3), .users th:nth-child(4) { width: 1%; }
+  .modal .users select { width: 9.2857rem; padding-left: 0.4286rem; padding-right: 0; font-size: 1.1429rem; }
+  .users td .btn { margin-top: 0.2857rem; }
+  .logs .logs-title { flex: 1 0 100%; margin: 0; }
+}
+
+/* tablets / half-width windows: the header stays in one line, so its menus never leave the window */
+.user-area { margin-left: auto; }
+@media (min-width: 761px) and (max-width: 1020px) {
+  .topbar, .toolbar { flex-wrap: nowrap; }
+  .topbar .count, .toolbar > .muted, .check .long { display: none; }
+  .topbar .tabs { flex-wrap: nowrap; min-width: 0; }
+  .topbar .tabs button, .toolbar .btn, .check { white-space: nowrap; }
+  .check .short { display: inline; }
+  .logs .toolbar .search { flex: 1 1 auto; min-width: 0; }
+}
+
+/* phone held sideways */
+@media (orientation: landscape) and (max-height: 520px) {
+  .player:not(.full) .p-screen { width: 100%; } /* the height limit must not make the picture narrower than the player */
+  .player.full .p-play { display: grid; place-items: center; width: 2.5714rem; height: 2.5714rem; border-radius: 50%; }
+  .player.full .p-rate-actions .btn { padding-left: 0.5714rem; padding-right: 0.5714rem; white-space: nowrap; font-size: 0.9286rem; }
+}
+
+/* the smallest phones (320px) */
+@media (max-width: 350px) {
+  .stats .st-table th, .stats .st-table td, .tm-table th, .tm-table td { padding-left: 0.2143rem; padding-right: 0.2143rem; }
+  .st-table .st-you { display: none; } /* the row is highlighted anyway */
+  .tm-table thead th { font-size: 0.7857rem; }
+}
 
 /* Change log: keep the "Type" badge and the "Who" column readable (no mid-word breaks) */
 .logs-table td:nth-child(2) { overflow-wrap: normal; word-break: normal; min-width: 8rem; }

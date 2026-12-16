@@ -50,8 +50,17 @@ const ScoreCell = memo(function ScoreCell({ songId, raterId, value, editable, mi
   )
 })
 
+// a missing link is a grey, inactive button, so the buttons line up in every row
+const Link = ({ url, cls, children }) =>
+  url ? (
+    <a className={`lk ${cls}`} href={url} target="_blank" rel="noopener noreferrer">{children}</a>
+  ) : (
+    <span className={`lk ${cls} none`} title="No link">{children}</span>
+  )
+
 const Row = memo(function Row({ song, index, columns, raterById, myRaterId, isAdmin, blind, playing, onSave, onEdit, onPlay }) {
   const playable = hasLink(song)
+  const isInsert = song.kind === 'INSERT'
   // blind mode: until I rate this song, everyone else's scores and the average stay hidden
   const hidden = blind && myRaterId != null && song.scores[myRaterId] == null
   return (
@@ -66,10 +75,13 @@ const Row = memo(function Row({ song, index, columns, raterById, myRaterId, isAd
         </div>
       </td>
       <td className="cell links">
-        {playable && <button className="play-btn" title="Play here" onClick={() => onPlay(song)}>{playing ? '♪' : '▶'}</button>}
-        {song.youtube_url && <a className="lk yt" href={song.youtube_url} target="_blank" rel="noopener noreferrer">YT</a>}
-        {song.vlink_url && <a className="lk vl" href={song.vlink_url} target="_blank" rel="noopener noreferrer">V</a>}
-        {song.adb_url && <a className="lk ab" href={song.adb_url} target="_blank" rel="noopener noreferrer">A</a>}
+        <div className="links-in">
+          <button className="play-btn" disabled={!playable} title={playable ? 'Play here' : 'No link to play'} onClick={() => onPlay(song)}>{playing ? '♪' : '▶'}</button>
+          {/* an insert has one source only, so just that one is shown */}
+          {(!isInsert || song.youtube_url) && <Link url={song.youtube_url} cls="yt">YT</Link>}
+          {(!isInsert || song.vlink_url || !playable) && <Link url={song.vlink_url} cls="vl">V</Link>}
+          {(!isInsert || song.adb_url) && <Link url={song.adb_url} cls="ab">A</Link>}
+        </div>
       </td>
       {columns.map((k) => {
         if (k === 'author') return <td key={k} className="cell txt">{song.author}</td>
@@ -108,7 +120,7 @@ export default function SongTable({ songs, kind, columns, raterById, myRaterId, 
   const arrow = (key) => (sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : '')
 
   return (
-    <div className="table-wrap">
+    <div className={`table-wrap ${kind === 'INSERT' ? 'one-link' : ''}`}>
       <table>
         <thead>
           <tr>

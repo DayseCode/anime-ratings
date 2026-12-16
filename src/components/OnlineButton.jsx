@@ -25,7 +25,7 @@ export default function OnlineButton({ online, myKey }) {
           {users.map((u) => (
             <div key={u.key} className="online-row">
               <span className="dot" /> {u.name || 'user'}
-              {u.key === myKey && <span className="muted"> (you)</span>}
+              {u.key === myKey && <span className="muted online-you">(you)</span>}
             </div>
           ))}
           {guests > 0 && (

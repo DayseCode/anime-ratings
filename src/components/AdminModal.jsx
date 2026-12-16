@@ -98,10 +98,16 @@ export function AddSongModal({ data, onAdd, onEdit, onPreview, previewUrl, onClo
 
         {isInsert ? (
           <>
-            <label>Author:</label>
-            <input value={f.author} onChange={set('author')} placeholder="Artist" />
-            <label>Song:</label>
-            <input value={f.song} onChange={set('song')} placeholder="Song name" />
+            <div className="two-fields">
+              <div>
+                <label>Author:</label>
+                <input value={f.author} onChange={set('author')} placeholder="Artist" />
+              </div>
+              <div>
+                <label>Song:</label>
+                <input value={f.song} onChange={set('song')} placeholder="Song name" />
+              </div>
+            </div>
             <label>URL:</label>
             <input value={f.url} onChange={set('url')} placeholder="https://..." />
             <label>Additional Link (Adb):</label>
@@ -200,7 +206,7 @@ export function UsersModal({ raters, reloadRaters, currentUserId, onClose }) {
               const mine = linked(p.id)
               return (
                 <tr key={p.id}>
-                  <td>{p.email}</td>
+                  <td>{p.email}<small className="u-name">{p.username}</small></td>
                   <td>{p.username}</td>
                   <td>
                     <select value={mine?.id ?? ''} onChange={(e) => link(p, e.target.value ? Number(e.target.value) : null)}>

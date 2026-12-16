@@ -54,7 +54,7 @@ export default function LogsPage() {
           {ENTITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
         <input className="search" placeholder="Filter by user or text…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" onClick={() => fetchPage(null)}>↻ Refresh</button>
+        <button className="btn" onClick={() => fetchPage(null)} title="Refresh">↻<span className="lbl"> Refresh</span></button>
       </div>
       {error && <div className="banner">{error}</div>}
       <div className="logs-wrap">
