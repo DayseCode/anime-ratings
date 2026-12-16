@@ -3,9 +3,22 @@ import { supabase } from '../supabase.js'
 import { BADGE, KINDS, isYoutube } from '../utils.js'
 import AnimeThemesImport from './AnimeThemesImport.jsx'
 
-/* ---------------- Songs tab: add form (left) + search/delete (right) ---------------- */
-function SongsTab({ data, onAdd, onEdit, onPreview, previewUrl }) {
-  const [kind, setKind] = useState('OP')
+function Modal({ title, onClose, children }) {
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <button className="close" onClick={onClose} aria-label="Close">×</button>
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- Add song: import, add form (left) + search / edit / delete (right) ---------------- */
+export function AddSongModal({ data, onAdd, onEdit, onPreview, previewUrl, onClose }) {
+  const [kind, setKind] = useState(null) // nothing is preselected, so a song never lands in the wrong tab by accident
+  const [noKind, setNoKind] = useState(false) // tried to add without a type
   const [f, setF] = useState({ title: '', yt: '', vlink: '', adb: '', author: '', song: '', url: '' })
   const [query, setQuery] = useState('')
   const [msg, setMsg] = useState(null) // {type:'ok'|'error', text}
@@ -25,6 +38,10 @@ function SongsTab({ data, onAdd, onEdit, onPreview, previewUrl }) {
   async function submit(e) {
     e.preventDefault()
     setMsg(null)
+    if (!kind) {
+      setNoKind(true)
+      return setMsg({ type: 'error', text: 'Choose the type first: Opening, Ending or Insert.' })
+    }
     const title = f.title.trim()
     if (!title) return setMsg({ type: 'error', text: 'Name is required.' })
 
@@ -54,13 +71,28 @@ function SongsTab({ data, onAdd, onEdit, onPreview, previewUrl }) {
     if (err) return setMsg({ type: 'error', text: err })
     setMsg({ type: 'ok', text: `Added "${title}"` })
     setF({ title: '', yt: '', vlink: '', adb: '', author: '', song: '', url: '' })
+    setKind(null)
+  }
+  const pickKind = (k) => {
+    setKind(k)
+    setNoKind(false)
+    if (noKind) setMsg(null)
   }
 
   return (
-    <>
+    <Modal title="Add song" onClose={onClose}>
     <AnimeThemesImport data={data} onAdd={onAdd} onPreview={onPreview} previewUrl={previewUrl} />
     <div className="admin-grid">
       <form onSubmit={submit} className="admin-left">
+        <label>Type:</label>
+        <div className={`radios ${noKind ? 'missing' : ''}`} role="radiogroup" aria-label="Type">
+          {KINDS.map((k) => (
+            <label key={k.key} className="radio">
+              <input type="radio" name="kind" checked={kind === k.key} onChange={() => pickKind(k.key)} /> {k.single}
+            </label>
+          ))}
+        </div>
+
         <label>{isInsert ? 'Anime title:' : 'Anime name:'}</label>
         <input value={f.title} onChange={set('title')} placeholder={isInsert ? 'Bleach' : 'Bleach [OP]/[ED]'} />
 
@@ -86,15 +118,6 @@ function SongsTab({ data, onAdd, onEdit, onPreview, previewUrl }) {
           </>
         )}
 
-        <label>Type:</label>
-        <div className="radios">
-          {KINDS.map((k) => (
-            <label key={k.key} className="radio">
-              <input type="radio" name="kind" checked={kind === k.key} onChange={() => setKind(k.key)} /> {k.single}
-            </label>
-          ))}
-        </div>
-
         {msg && <p className={msg.type === 'ok' ? 'ok' : 'error'}>{msg.text}</p>}
         <button className="btn primary wide" disabled={busy}>{busy ? 'Adding...' : 'Add'}</button>
       </form>
@@ -118,12 +141,12 @@ function SongsTab({ data, onAdd, onEdit, onPreview, previewUrl }) {
         </ul>
       </div>
     </div>
-    </>
+    </Modal>
   )
 }
 
-/* ---------------- Users tab: link accounts to columns, make admins ---------------- */
-function UsersTab({ raters, reloadRaters, currentUserId }) {
+/* ---------------- Users: link accounts to columns, make admins ---------------- */
+export function UsersModal({ raters, reloadRaters, currentUserId, onClose }) {
   const [profiles, setProfiles] = useState([])
   const [err, setErr] = useState('')
 
@@ -161,7 +184,7 @@ function UsersTab({ raters, reloadRaters, currentUserId }) {
   }
 
   return (
-    <div className="users-tab">
+    <Modal title="Users" onClose={onClose}>
       <p className="muted">
         New accounts appear here. Link each one to a rating column (an existing one, or create a new column).
         Admins can edit everything.
@@ -199,27 +222,6 @@ function UsersTab({ raters, reloadRaters, currentUserId }) {
           </tbody>
         </table>
       </div>
-    </div>
-  )
-}
-
-export default function AdminModal({ data, raters, reloadRaters, onAdd, onEdit, onPreview, previewUrl, onClose, currentUserId }) {
-  const [tab, setTab] = useState('songs')
-  return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <button className="close" onClick={onClose} aria-label="Close">×</button>
-        <h2>Admin panel</h2>
-        <div className="subtabs">
-          <button className={tab === 'songs' ? 'on' : ''} onClick={() => setTab('songs')}>Add / remove songs</button>
-          <button className={tab === 'users' ? 'on' : ''} onClick={() => setTab('users')}>Users</button>
-        </div>
-        {tab === 'songs' ? (
-          <SongsTab data={data} onAdd={onAdd} onEdit={onEdit} onPreview={onPreview} previewUrl={previewUrl} />
-        ) : (
-          <UsersTab raters={raters} reloadRaters={reloadRaters} currentUserId={currentUserId} />
-        )}
-      </div>
-    </div>
+    </Modal>
   )
 }

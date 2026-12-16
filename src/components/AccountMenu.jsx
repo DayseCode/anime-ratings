@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { SKINS } from '../skins.js'
 
-/* One compact "avatar + name" button instead of nick + column + role + 2 buttons.
-   Click it for the details, the Admin panel and Log out. */
-export default function AccountMenu({ session, name, email, columnName, isAdmin, videoSource, onVideoSource, autoNext, onAutoNext, blind, blindAvailable, onBlind, onTaste, skin, onSkin, onAdmin, onLogin, onLogout }) {
+const SOURCES = [['yt', 'YouTube'], ['v', 'VLINK'], ['a', 'ADB']]
+
+function Switch({ label, on, onChange }) {
+  return (
+    <button className="acct-row acct-switch" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+      <span>{label}</span>
+      <i aria-hidden="true" />
+    </button>
+  )
+}
+
+/* One compact "avatar + name" button. Click it for the settings, Taste match, Users (admins) and Log out. */
+export default function AccountMenu({ session, name, email, columnName, isAdmin, videoSource, onVideoSource, autoNext, onAutoNext, blind, blindAvailable, onBlind, onTaste, skin, onSkin, onUsers, onLogin, onLogout }) {
   const [open, setOpen] = useState(false)
-  const [skinOpen, setSkinOpen] = useState(false)
   const ref = useRef(null)
 
   useEffect(() => {
@@ -35,77 +44,40 @@ export default function AccountMenu({ session, name, email, columnName, isAdmin,
       {open && (
         <div className="acct-pop">
           <div className="acct-head">
-            <span className={`avatar big ${isAdmin ? 'admin' : ''}`}>{initial}</span>
             <div className="acct-meta">
-              <b>{name || label}</b>
-              <small>{email}</small>
+              <b>{label}</b>
+              <small title={email}>{email}</small>
+              {!columnName && <small>Rating column: not linked yet</small>}
+            </div>
+            {isAdmin && <span className="chip admin">admin</span>}
+          </div>
+          <div className="acct-row">
+            <span>Video</span>
+            <div className="seg" role="group" aria-label="Preferred video source" title="Preferred video source">
+              {SOURCES.map(([k, l]) => (
+                <button key={k} className={videoSource === k ? 'on' : ''} aria-pressed={videoSource === k} onClick={() => onVideoSource(k)}>{l}</button>
+              ))}
             </div>
           </div>
-          <dl className="acct-rows">
-            <div><dt>Column</dt><dd>{columnName || 'not linked yet'}</dd></div>
-            <div><dt>Role</dt><dd>{isAdmin ? <span className="chip admin">admin</span> : 'member'}</dd></div>
-          </dl>
-          <div className="acct-pref">
-            <span>Preferred video source</span>
-            <div className="seg" role="group" aria-label="Preferred video source">
-              <button className={videoSource === 'yt' ? 'on' : ''} onClick={() => onVideoSource('yt')}>YouTube</button>
-              <button className={videoSource === 'v' ? 'on' : ''} onClick={() => onVideoSource('v')}>VLINK</button>
-              <button className={videoSource === 'a' ? 'on' : ''} onClick={() => onVideoSource('a')}>ADB</button>
+          <div className="acct-row">
+            <span className="acct-theme">Theme<small>{SKINS.find((k) => k.id === skin)?.name}</small></span>
+            <div className="skin-row" role="group" aria-label="Colour theme">
+              {SKINS.map((k) => (
+                <button key={k.id} className={`skin-opt ${skin === k.id ? 'on' : ''}`} title={k.name} aria-label={k.name} aria-pressed={skin === k.id} onClick={() => onSkin(k.id)}>
+                  <span className="skin-dots" aria-hidden="true">
+                    {k.dots.map((c) => <i key={c} style={{ background: c }} />)}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
-          <div className="acct-pref">
-            <span>Auto-play next song</span>
-            <div className="seg" role="group" aria-label="Auto-play next song">
-              <button className={!autoNext ? 'on' : ''} onClick={() => onAutoNext(false)}>Off</button>
-              <button className={autoNext ? 'on' : ''} onClick={() => onAutoNext(true)}>On</button>
-            </div>
+          <Switch label="Auto-play next song" on={autoNext} onChange={onAutoNext} />
+          <Switch label={blindAvailable ? 'Blind mode' : 'Blind mode (needs a linked column)'} on={blind} onChange={onBlind} />
+          <div className="acct-actions">
+            <button className="btn small" onClick={run(onTaste)}>Taste match</button>
+            {isAdmin && <button className="btn small" onClick={run(onUsers)}>Users</button>}
+            <button className="btn small" onClick={run(onLogout)}>Log out</button>
           </div>
-          <div className="acct-pref">
-            <span>Blind mode{blindAvailable ? '' : ' (needs a linked column)'}</span>
-            <div className="seg" role="group" aria-label="Blind mode">
-              <button className={!blind ? 'on' : ''} onClick={() => onBlind(false)}>Off</button>
-              <button className={blind ? 'on' : ''} onClick={() => onBlind(true)}>On</button>
-            </div>
-          </div>
-          <div className="acct-pref">
-            <span>Colour theme</span>
-            {(() => {
-              const cur = SKINS.find((k) => k.id === skin) || SKINS[0]
-              const dots = (k) => (
-                <span className="skin-dots" aria-hidden="true">
-                  {k.dots.map((c) => <i key={c} style={{ background: c }} />)}
-                </span>
-              )
-              return (
-                <div className="skin-drop">
-                  <button className="skin-opt skin-cur" onClick={() => setSkinOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={skinOpen}>
-                    {dots(cur)}
-                    <span className="skin-cur-name">{cur.name}</span>
-                    <span className="caret">{skinOpen ? '▴' : '▾'}</span>
-                  </button>
-                  {skinOpen && (
-                    <div className="skin-list" role="listbox" aria-label="Colour theme">
-                      {SKINS.map((k) => (
-                        <button
-                          key={k.id}
-                          role="option"
-                          aria-selected={skin === k.id}
-                          className={`skin-opt ${skin === k.id ? 'on' : ''}`}
-                          onClick={() => { setSkinOpen(false); onSkin(k.id) }}
-                        >
-                          {dots(k)}
-                          {k.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )
-            })()}
-          </div>
-          <button className="btn" onClick={run(onTaste)}>Taste match</button>
-          {isAdmin && <button className="btn" onClick={run(onAdmin)}>Admin panel</button>}
-          <button className="btn" onClick={run(onLogout)}>Log out</button>
         </div>
       )}
     </div>

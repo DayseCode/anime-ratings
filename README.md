@@ -53,8 +53,8 @@ Open http://localhost:5173
 ```sql
 update public.profiles set is_admin = true where email = 'your@email.com';
 ```
-3. Refresh the site: the **Admin panel** button appears.
-4. Admin panel -> **Users** -> link your account to your rating column (e.g. "Віталя").
+3. Refresh the site: the **Add song** button (next to Columns), **Logs** and, in the account menu, **Users** appear.
+4. Account menu -> **Users** -> link your account to your rating column (e.g. "Віталя").
    Do the same for each friend after they sign up.
 
 ## 6. Publish

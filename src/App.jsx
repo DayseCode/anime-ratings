@@ -3,7 +3,7 @@ import { configured, supabase } from './supabase.js'
 import { KINDS, SONG_COLUMNS, applyScoreChanges, applySongEvent, compareText, fetchAllSongs, hasLink, normalizeSong, pickSource, stats } from './utils.js'
 import SongTable from './components/SongTable.jsx'
 import AuthModal from './components/AuthModal.jsx'
-import AdminModal from './components/AdminModal.jsx'
+import { AddSongModal, UsersModal } from './components/AdminModal.jsx'
 import EditSongModal from './components/EditSongModal.jsx'
 import OnlineButton from './components/OnlineButton.jsx'
 import LogsPage from './components/LogsPage.jsx'
@@ -58,7 +58,8 @@ export default function App() {
   const [sort, setSort] = useState(DEFAULT_SORT) // user-side only, never saved
   const [showAll, setShowAll] = useState(false)
   const [showAuth, setShowAuth] = useState(false)
-  const [showAdmin, setShowAdmin] = useState(false)
+  const [showAdd, setShowAdd] = useState(false)
+  const [showUsers, setShowUsers] = useState(false)
   const [editing, setEditing] = useState(null)
   const [showTaste, setShowTaste] = useState(false)
   const [track, setTrack] = useState(null) // what the player is playing
@@ -574,7 +575,7 @@ export default function App() {
               blindAvailable={myRaterId != null}
               onBlind={changeBlind}
               onTaste={() => setShowTaste(true)}
-              onAdmin={() => setShowAdmin(true)}
+              onUsers={() => setShowUsers(true)}
               onLogin={() => setShowAuth(true)}
               onLogout={() => supabase.auth.signOut()}
             />
@@ -603,6 +604,9 @@ export default function App() {
             )}
             <span className="muted">{rows.length} shown</span>
             <div className="toolbar-right">
+              {isAdmin && (
+                <button className="btn" onClick={() => setShowAdd(true)} title="Add song" aria-label="Add song">+<span className="lbl"> Add song</span></button>
+              )}
               <ColumnsMenu
                 items={menuItems}
                 hidden={hiddenSet}
@@ -683,17 +687,17 @@ export default function App() {
         />
       )}
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} />}
-      {showAdmin && isAdmin && (
-        <AdminModal
+      {showUsers && isAdmin && (
+        <UsersModal raters={raters} reloadRaters={reloadRaters} currentUserId={userId} onClose={() => setShowUsers(false)} />
+      )}
+      {showAdd && isAdmin && (
+        <AddSongModal
           data={data}
-          raters={raters}
-          reloadRaters={reloadRaters}
           onAdd={addSong}
           onEdit={setEditing}
           onPreview={previewSong}
           previewUrl={track?.song.preview ? track.song.vlink_url : null}
-          onClose={() => { setShowAdmin(false); previewSong(null) }}
-          currentUserId={userId}
+          onClose={() => { setShowAdd(false); previewSong(null) }}
         />
       )}
       {editing && isAdmin && (

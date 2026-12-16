@@ -23,11 +23,29 @@ th.sortable.blind-off:hover { color: inherit; }
   .player.full .p-rate-actions { flex: none; margin: auto 0 0; }
   .player.full .p-rate-actions .p-rate-next { margin: 0; flex: 1 1 auto; }
 }
-.skin-drop { display: flex; flex-direction: column; gap: 0.4286rem; }
-.skin-cur { width: 100%; }
-.skin-cur-name { flex: 1; }
-.skin-list { display: flex; flex-direction: column; gap: 0.2857rem; }
-.skin-list .skin-opt { width: 100%; }
+
+/* ---- Account menu: one line per setting (".acct .x" = stronger than the theme files) ---- */
+.acct .acct-pop { gap: 0.5714rem; }
+.acct .acct-head { padding-bottom: 0.5714rem; }
+.acct .acct-meta { flex: 1; }
+.acct-row { display: flex; align-items: center; justify-content: space-between; gap: 0.7143rem; min-height: 2rem; color: var(--muted); }
+.acct-row .seg button { padding: 0.2857rem 0.5714rem; font-size: 0.8571rem; }
+.acct-switch { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.acct-switch:hover { color: var(--text); }
+.acct-switch i { flex: none; width: 2.4286rem; height: 1.3571rem; padding: 2px; border-radius: 1rem; border: 1px solid var(--line); background: var(--panel2); transition: background .15s; }
+.acct-switch i::before { content: ''; display: block; height: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.acct-switch[aria-checked="true"] i { background: var(--accent); border-color: var(--accent); }
+.acct-switch[aria-checked="true"] i::before { background: #fff; transform: translateX(1.0714rem); }
+.skin-row { display: flex; gap: 0.2857rem; }
+.skin-row .skin-opt { padding: 0.3571rem 0.2857rem; }
+.acct-theme { display: flex; flex-direction: column; line-height: 1.2; white-space: nowrap; }
+.acct-theme small { color: var(--text); font-size: 0.7857rem; }
+.acct-actions { display: flex; gap: 0.4286rem; padding-top: 0.7143rem; border-top: 1px solid var(--line); }
+.acct .acct-actions .btn { flex: 1 1 auto; width: auto; justify-content: center; white-space: nowrap; }
+
+/* ---- Add song ---- */
+.toolbar-right { display: flex; align-items: center; gap: 0.5714rem; }
+.radios.missing { outline: 2px solid var(--danger, #e5484d); outline-offset: 0.1429rem; border-radius: 0.2857rem; }
 
 /* ---- Stats: Insights ---- */
 .st-overview { grid-column: 1 / -1; }
@@ -75,7 +93,7 @@ th.sortable.blind-off:hover { color: inherit; }
   .at-list li { flex-wrap: wrap; }
   .at-list select { max-width: 100%; width: 100%; }
 }
-.at-play { flex: none; min-width: 4.2857rem; }
+.at-play { justify-content: center; flex: none; min-width: 4.2857rem; }
 /* the mini player stays above the Admin window while previewing an imported song */
 .player.preview:not(.full) { z-index: 70; }
 

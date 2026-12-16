@@ -117,7 +117,6 @@ code { background: var(--panel2); padding: 1px 0.4286rem; border-radius: 0.2857r
 .acct-btn:hover, .acct-btn[aria-expanded="true"] { border-color: var(--accent); }
 .avatar { flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 1rem; text-transform: uppercase; }
 .avatar.admin { background: var(--admin-solid); }
-.avatar.big { width: 2.8571rem; height: 2.8571rem; font-size: 1.2857rem; }
 .acct-name { max-width: 9.2857rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .caret { color: var(--muted); font-size: 0.7857rem; }
 .acct-pop { width: 19.2857rem; padding: 0.8571rem; display: flex; flex-direction: column; gap: 0.7143rem; }
@@ -125,12 +124,7 @@ code { background: var(--panel2); padding: 1px 0.4286rem; border-radius: 0.2857r
 .acct-meta { min-width: 0; display: flex; flex-direction: column; }
 .acct-meta b, .acct-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-meta small { color: var(--muted); }
-.acct-rows { margin: 0; display: flex; flex-direction: column; gap: 0.4286rem; }
-.acct-rows > div { display: flex; justify-content: space-between; align-items: center; gap: 0.8571rem; }
-.acct-rows dt { color: var(--muted); }
-.acct-rows dd { margin: 0; font-weight: 600; text-align: right; }
 .acct-pop .btn { width: 100%; text-align: center; }
-.acct-pref { display: flex; flex-direction: column; gap: 0.4286rem; color: var(--muted); }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 0.5714rem; overflow: hidden; }
 .seg button { flex: 1; background: transparent; border: 0; color: var(--muted); padding: 0.4286rem 0.7143rem; cursor: pointer; font: inherit; font-size: 0.9286rem; }
 .seg button:hover { color: var(--text); }

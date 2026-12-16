@@ -3,33 +3,60 @@ import { useMemo, useRef, useState } from 'react'
 /* Import OP / ED rows from the AnimeThemes database (https://animethemes.moe).
    Type an anime title -> pick the anime -> tick the themes -> they are added as normal rows,
    with the AnimeThemes video link in the VLINK column. Works only in the browser, no DB changes. */
-// the public API lives at /anime (some docs show /api/anime, so that one is only a fallback)
-const API_URLS = ['https://api.animethemes.moe/anime', 'https://api.animethemes.moe/api/anime']
-const INCLUDE = 'animethemes.song.artists,animethemes.animethemeentries.videos'
+// GraphQL API (the old REST one at api.animethemes.moe was shut down). Docs: https://api-docs.animethemes.moe/graphql/
+const API_URL = 'https://graphql.animethemes.moe/'
+const QUERY = `query ($q: String!) {
+  search(search: $q, first: 10) {
+    anime {
+      id
+      year
+      title { romaji }
+      animethemes {
+        id
+        type
+        sequence
+        slug
+        song { title { romaji } performances { artist { name { main } } } }
+        animethemeentries { version notes videos { nodes { link nc resolution source lyrics subbed overlap } } }
+      }
+    }
+  }
+}`
+const OVERLAP = { TRANS: 'transition into episode', OVER: 'over episode' } // NONE = the video is clean
 
-const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+async function searchAnime(q) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: QUERY, variables: { q } }),
+  })
+  if (res.status === 429) throw new Error('too many requests, wait a minute')
+  if (!res.ok) throw new Error(`AnimeThemes answered ${res.status}`)
+  const { data, errors } = await res.json()
+  if (errors?.length) throw new Error(errors[0].message) // GraphQL reports errors with status 200
+  return data.search.anime
+}
+
 const norm = (s) => String(s || '').trim().toLowerCase()
 
 // every video of a theme as { url, label }, best choice first (lowest version, no-credits, no episode overlap, highest resolution)
 function videoOptions(theme) {
   const seen = new Set()
   const list = []
-  for (const entry of theme.animethemeentries || []) {
-    const version = num(entry.version) || 1
-    for (const v of entry.videos || []) {
-      const url = v.link || (v.basename ? `https://v.animethemes.moe/${v.basename}.webm` : null)
-      if (!url || seen.has(url)) continue
-      seen.add(url)
-      const overlap = v.overlap && v.overlap !== 'None' ? v.overlap : null
-      const parts = [`v${version}`]
+  for (const entry of theme.animethemeentries) {
+    for (const v of entry.videos.nodes) {
+      if (seen.has(v.link)) continue
+      seen.add(v.link)
+      const overlap = OVERLAP[v.overlap]
+      const parts = [`v${entry.version}`]
       if (v.nc) parts.push('no credits')
       if (v.resolution) parts.push(`${v.resolution}p`)
       if (v.source) parts.push(v.source)
       if (v.lyrics) parts.push('lyrics')
       if (v.subbed) parts.push('subbed')
-      if (overlap) parts.push(`${overlap.toLowerCase()} episode`)
+      if (overlap) parts.push(overlap)
       if (entry.notes) parts.push(entry.notes)
-      list.push({ url, label: parts.join(' · '), rank: [version, v.nc ? 0 : 1, overlap ? 1 : 0, v.lyrics || v.subbed ? 1 : 0, -num(v.resolution)] })
+      list.push({ url: v.link, label: parts.join(' · '), rank: [entry.version, v.nc ? 0 : 1, overlap ? 1 : 0, v.lyrics || v.subbed ? 1 : 0, -(v.resolution ?? 0)] })
     }
   }
   return list.sort((a, b) => {
@@ -39,15 +66,15 @@ function videoOptions(theme) {
 }
 
 function themesOf(anime) {
-  return (anime.animethemes || [])
+  return anime.animethemes
     .filter((t) => t.type === 'OP' || t.type === 'ED')
     .map((t) => ({
-      key: t.id ?? `${t.type}${t.sequence}`,
+      key: t.id,
       kind: t.type,
-      slug: t.slug || `${t.type}${t.sequence ?? ''}`,
-      seq: num(t.sequence),
-      song: t.song?.title || '',
-      artists: (t.song?.artists || []).map((a) => a.name).filter(Boolean).join(', '),
+      slug: t.sequence == null ? t.slug.replace(/^(OP|ED)1/, '$1') : t.slug, // the only OP is called [OP] in our table, not [OP1]
+      seq: t.sequence ?? 0,
+      song: t.song?.title.romaji || '',
+      artists: [...new Set((t.song?.performances ?? []).map((p) => p.artist.name.main))].join(', '), // a group is listed once per member
       options: videoOptions(t),
     }))
     .sort((a, b) => (a.kind === b.kind ? a.seq - b.seq : a.kind === 'OP' ? -1 : 1))
@@ -72,7 +99,7 @@ export default function AnimeThemesImport({ data, onAdd, onPreview, previewUrl }
     setCurrent(anime)
     setMsg(null)
     setRows(
-      themesOf(anime).map((t) => ({ ...t, title: `${anime.name} [${t.slug}]`, opt: 0, checked: t.options.length > 0 }))
+      themesOf(anime).map((t) => ({ ...t, title: `${anime.title.romaji} [${t.slug}]`, opt: 0, checked: t.options.length > 0 }))
     )
   }
 
@@ -86,16 +113,8 @@ export default function AnimeThemesImport({ data, onAdd, onPreview, previewUrl }
     setCurrent(null)
     setRows([])
     try {
-      const params = new URLSearchParams({ q: text, include: INCLUDE, 'page[size]': '10' })
-      let res = null
-      for (const base of API_URLS) {
-        res = await fetch(`${base}?${params}`)
-        if (res.status !== 404) break // 404 = wrong address, try the next one
-      }
-      if (!res.ok) throw new Error(`AnimeThemes answered ${res.status}`)
-      const json = await res.json()
+      const list = await searchAnime(text)
       if (id !== reqId.current) return
-      const list = json.anime || json.data || []
       setFound(list)
       setSearched(text)
       if (list.length === 1) open(list[0])
@@ -154,8 +173,8 @@ export default function AnimeThemesImport({ data, onAdd, onPreview, previewUrl }
       {found && found.length > 1 && (
         <div className="at-anime">
           {found.map((a) => (
-            <button key={a.id ?? a.slug} className={`btn small ${current?.id === a.id ? 'primary' : ''}`} onClick={() => open(a)}>
-              {a.name}{a.year ? ` (${a.year})` : ''}
+            <button key={a.id} className={`btn small ${current?.id === a.id ? 'primary' : ''}`} onClick={() => open(a)}>
+              {a.title.romaji}{a.year ? ` (${a.year})` : ''}
             </button>
           ))}
         </div>
@@ -164,7 +183,7 @@ export default function AnimeThemesImport({ data, onAdd, onPreview, previewUrl }
       {current && (
         <div className="at-themes">
           <div className="at-bar">
-            <b>{current.name}</b>
+            <b>{current.title.romaji}</b>
             <span className="muted">{rows.length} OP/ED found</span>
             <span className="at-bar-r">
               <button className="btn small" onClick={() => setAll(true)}>All</button>
