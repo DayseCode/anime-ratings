@@ -24,9 +24,11 @@ const signed = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(2)}`)
 function SongCell({ s, showKind, onPlay }) {
   const label = s.song ? `${s.title} – ${s.song}` : s.title
   return (
-    <td className="st-name st-song">
-      {showKind && <span className="muted st-kind">{BADGE[s.kind]}</span>}
-      {hasLink(s.ref) ? <button className="tm-link" onClick={() => onPlay(s.ref)} title="Play">{label}</button> : label}
+    <td className="st-name st-song" title={label}>
+      <div>
+        {showKind && <span className="muted st-kind">{BADGE[s.kind]}</span>}
+        {hasLink(s.ref) ? <button className="tm-link st-label" onClick={() => onPlay(s.ref)}>{label}</button> : <span className="st-label">{label}</span>}
+      </div>
     </td>
   )
 }
@@ -39,12 +41,74 @@ function Seg({ value, onChange, options }) {
   )
 }
 
-/* "Insights": song rankings and strict vs generous (one shared scope switch) */
-function Insights({ ins, myRaterId, onPlay }) {
+function ScopeTabs({ scope, onChange }) {
+  return (
+    <div className="subtabs st-scope">
+      {SCOPES.map((s) => (
+        <button key={s.key} className={scope === s.key ? 'on' : ''} onClick={() => onChange(s.key)}>{s.label}</button>
+      ))}
+    </div>
+  )
+}
+
+const ScorePill = ({ v }) => <span className="pill" style={{ '--h': scoreHue(v) }}>{v.toFixed(2)}</span>
+
+/* average score of every person + how it compares with the others */
+function Strictness({ ins, myRaterId }) {
+  const [scope, setScope] = useState('ALL')
+  const [sort, setSort] = useState('avg') // 'avg' | 'bias'
+  const cur = ins[scope]
+  const list = useMemo(() => {
+    const val = (p) => (sort === 'bias' ? p.bias ?? -99 : p.avg)
+    return cur.people.filter((p) => p.n >= cur.minScores).sort((a, b) => val(b) - val(a) || b.n - a.n || compareText(a.name, b.name))
+  }, [cur, sort])
+
+  return (
+    <section>
+      <div className="st-head">
+        <h2 className="st-title">Strict or generous?</h2>
+        <ScopeTabs scope={scope} onChange={setScope} />
+      </div>
+      <div className="st-wrap">
+        <table className="st-table">
+          <thead>
+            <tr>
+              <th className="st-rank">#</th>
+              <th className="st-name">Name</th>
+              <th className={`st-num sortable ${sort === 'avg' ? 'sorted' : ''}`} onClick={() => setSort('avg')}>Avg{sort === 'avg' ? ' ▼' : ''}</th>
+              <th className={`st-num sortable ${sort === 'bias' ? 'sorted' : ''}`} onClick={() => setSort('bias')}>vs others{sort === 'bias' ? ' ▼' : ''}</th>
+              <th className="st-num">Scores</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((p, i) => (
+              <tr key={p.id} className={p.id === myRaterId ? 'me' : ''}>
+                <td className="st-rank"><span className="st-place">{i + 1}</span></td>
+                <td className="st-name">
+                  <span className="st-ava">{initial(p.name)}</span>{p.name}
+                  {p.id === myRaterId && <em className="st-you">you</em>}
+                  {list.length > 1 && i === 0 && <span className="chip st-chip">Most generous</span>}
+                  {list.length > 1 && i === list.length - 1 && <span className="chip st-chip">Strictest</span>}
+                </td>
+                <td className="st-num"><ScorePill v={p.avg} /></td>
+                <td className="st-num strong">{signed(p.bias)}</td>
+                <td className="st-num">{p.n}</td>
+              </tr>
+            ))}
+            {list.length === 0 && <tr><td colSpan={5} className="empty">Nobody has {cur.minScores}+ scores here yet.</td></tr>}
+          </tbody>
+        </table>
+        <div className="st-note">{cur.minScores}+ scores needed · “vs others” = your score minus what others gave the same songs</div>
+      </div>
+    </section>
+  )
+}
+
+/* song rankings: best / worst and most divided / agreed on (one shared scope switch) */
+function SongRankings({ ins, onPlay }) {
   const [scope, setScope] = useState('ALL')
   const [topMode, setTopMode] = useState('best') // 'best' | 'worst'
   const [spreadMode, setSpreadMode] = useState('wide') // 'wide' | 'agree'
-  const [peopleSort, setPeopleSort] = useState('avg') // 'avg' | 'bias'
   const cur = ins[scope]
 
   const top = useMemo(
@@ -63,27 +127,17 @@ function Insights({ ins, myRaterId, onPlay }) {
         .slice(0, 10),
     [cur, spreadMode]
   )
-  const strict = useMemo(() => {
-    const list = cur.people.filter((p) => p.n >= cur.minScores)
-    const val = (p) => (peopleSort === 'bias' ? p.bias ?? -99 : p.avg)
-    return list.sort((a, b) => val(b) - val(a) || b.n - a.n || compareText(a.name, b.name))
-  }, [cur, peopleSort])
 
   return (
-    <section className="st-insights">
+    <section className="st-songs">
       <div className="st-head">
-        <h2 className="st-title">Insights</h2>
-        <div className="subtabs st-scope">
-          {SCOPES.map((s) => (
-            <button key={s.key} className={scope === s.key ? 'on' : ''} onClick={() => setScope(s.key)}>{s.label}</button>
-          ))}
-        </div>
+        <h2 className="st-title">Songs</h2>
+        <ScopeTabs scope={scope} onChange={setScope} />
       </div>
-
       <div className="st-two">
         <div>
           <div className="st-head">
-            <h3 className="st-sub">{topMode === 'best' ? 'Top 10 songs' : 'Lowest 10 songs'}</h3>
+            <h3 className="st-sub">{topMode === 'best' ? 'Top 10' : 'Lowest 10'}</h3>
             <span className="muted">by average · {MIN_VOTES_TOP}+ votes</span>
             <Seg value={topMode} onChange={setTopMode} options={[['best', 'Best'], ['worst', 'Worst']]} />
           </div>
@@ -95,7 +149,7 @@ function Insights({ ins, myRaterId, onPlay }) {
                   <tr key={s.id}>
                     <td className="st-rank"><span className={`st-place p${topMode === 'best' && i < 3 ? i + 1 : ''}`}>{i + 1}</span></td>
                     <SongCell s={s} showKind={scope === 'ALL'} onPlay={onPlay} />
-                    <td className="st-num"><span className="pill" style={{ '--h': scoreHue(s.avg) }}>{s.avg.toFixed(2)}</span></td>
+                    <td className="st-num"><ScorePill v={s.avg} /></td>
                     <td className="st-num">{s.n}</td>
                   </tr>
                 ))}
@@ -113,15 +167,15 @@ function Insights({ ins, myRaterId, onPlay }) {
           </div>
           <div className="st-wrap">
             <table className="st-table">
-              <thead><tr><th className="st-rank">#</th><th className="st-name">Song</th><th className="st-num">Range</th><th className="st-num">Spread</th><th className="st-num">Avg</th><th className="st-num">Votes</th></tr></thead>
+              <thead><tr><th className="st-rank">#</th><th className="st-name">Song</th><th className="st-num st-range">Range</th><th className="st-num">Spread</th><th className="st-num">Avg</th><th className="st-num">Votes</th></tr></thead>
               <tbody>
                 {spread.map((s, i) => (
                   <tr key={s.id}>
                     <td className="st-rank"><span className="st-place">{i + 1}</span></td>
                     <SongCell s={s} showKind={scope === 'ALL'} onPlay={onPlay} />
-                    <td className="st-num">{s.min.toFixed(1)} – {s.max.toFixed(1)}</td>
+                    <td className="st-num st-range">{s.min.toFixed(1)} – {s.max.toFixed(1)}</td>
                     <td className="st-num strong">±{s.std.toFixed(2)}</td>
-                    <td className="st-num">{s.avg.toFixed(2)}</td>
+                    <td className="st-num"><ScorePill v={s.avg} /></td>
                     <td className="st-num">{s.n}</td>
                   </tr>
                 ))}
@@ -130,45 +184,7 @@ function Insights({ ins, myRaterId, onPlay }) {
             </table>
           </div>
         </div>
-
-      <div>
-        <div className="st-head">
-          <h3 className="st-sub">Strict or generous?</h3>
-          <span className="muted">needs {cur.minScores}+ scores · “vs others” = your score minus what others gave the same songs · click a column to sort</span>
-        </div>
-        <div className="st-wrap">
-          <table className="st-table">
-            <thead>
-              <tr>
-                <th className="st-rank">#</th>
-                <th className="st-name">Name</th>
-                <th className={`st-num sortable ${peopleSort === 'avg' ? 'sorted' : ''}`} onClick={() => setPeopleSort('avg')}>Avg{peopleSort === 'avg' ? ' ▼' : ''}</th>
-                <th className={`st-num sortable ${peopleSort === 'bias' ? 'sorted' : ''}`} onClick={() => setPeopleSort('bias')}>vs others{peopleSort === 'bias' ? ' ▼' : ''}</th>
-                <th className="st-num">Scores</th>
-              </tr>
-            </thead>
-            <tbody>
-              {strict.map((p, i) => (
-                <tr key={p.id} className={p.id === myRaterId ? 'me' : ''}>
-                  <td className="st-rank"><span className="st-place">{i + 1}</span></td>
-                  <td className="st-name">
-                    {p.name}
-                    {p.id === myRaterId && <em className="st-you">you</em>}
-                    {strict.length > 1 && i === 0 && <span className="chip st-chip">Most generous</span>}
-                    {strict.length > 1 && i === strict.length - 1 && <span className="chip st-chip">Strictest</span>}
-                  </td>
-                  <td className="st-num"><span className="pill" style={{ '--h': scoreHue(p.avg) }}>{p.avg.toFixed(2)}</span></td>
-                  <td className="st-num strong">{signed(p.bias)}</td>
-                  <td className="st-num">{p.n}</td>
-                </tr>
-              ))}
-              {strict.length === 0 && <tr><td colSpan={5} className="empty">Nobody has {cur.minScores}+ scores here yet.</td></tr>}
-            </tbody>
-          </table>
-        </div>
       </div>
-      </div>
-
     </section>
   )
 }
@@ -189,7 +205,7 @@ export default function StatsPage({ data, raters, myRaterId, onPlay }) {
 
   return (
     <div className="stats vw">
-      <section className="st-overview">
+      <section>
         <div className="st-head">
           <h2 className="st-title">Overview</h2>
           <span className="muted">All Openings, Endings and Inserts together</span>
@@ -204,62 +220,62 @@ export default function StatsPage({ data, raters, myRaterId, onPlay }) {
         </div>
       </section>
 
-      <section>
-        <div className="st-head">
-          <h2 className="st-title">Leaderboard</h2>
-          <span className="muted">Who rated the most songs · click a column to sort</span>
-        </div>
-        <div className="st-wrap">
-          <table className="st-table">
-            <thead>
-              <tr>
-                <th className="st-rank">#</th>
-                <th className="st-name">Name</th>
-                {COLS.map(([k, label, short]) => (
-                  <th key={k} className={`st-num sortable ${sortKey === k ? 'sorted' : ''}`} onClick={() => setSortKey(k)}>
-                    <span className="st-l">{label}</span><span className="st-s">{short}</span>{sortKey === k ? ' ▼' : ''}
-                  </th>
-                ))}
-                <th className="st-progress">Of all songs</th>
-              </tr>
-            </thead>
-            <tbody>
-              {board.map((p, i) => (
-                <tr key={p.id} className={p.id === myRaterId ? 'me' : ''}>
-                  <td className="st-rank"><span className={`st-place p${i < 3 ? i + 1 : ''}`}>{i + 1}</span></td>
-                  <td className="st-name"><span className="st-ava">{initial(p.name)}</span>{p.name}{p.id === myRaterId && <em className="st-you">you</em>}</td>
-                  {COLS.map(([k]) => <td key={k} className={`st-num ${k === 'total' ? 'strong' : ''}`}>{p[k]}</td>)}
-                  <td className="st-progress">
-                    <span className="st-bar"><i style={{ width: `${allSongs ? Math.min(100, (p.total / allSongs) * 100) : 0}%` }} /></span>
-                    <span className="st-pct">{allSongs ? Math.round((p.total / allSongs) * 100) : 0}%</span>
-                  </td>
+      <div className="st-two">
+        <section>
+          <div className="st-head">
+            <h2 className="st-title">Leaderboard</h2>
+            <span className="muted">Who rated the most songs · click a column to sort</span>
+          </div>
+          <div className="st-wrap">
+            <table className="st-table">
+              <thead>
+                <tr>
+                  <th className="st-rank">#</th>
+                  <th className="st-name">Name</th>
+                  {COLS.map(([k, label, short]) => (
+                    <th key={k} className={`st-num sortable ${sortKey === k ? 'sorted' : ''}`} onClick={() => setSortKey(k)}>
+                      <span className="st-l">{label}</span><span className="st-s">{short}</span>{sortKey === k ? ' ▼' : ''}
+                    </th>
+                  ))}
+                  <th className="st-progress">Of all songs</th>
                 </tr>
-              ))}
-              {board.length === 0 && <tr><td colSpan={7} className="empty">No scores yet.</td></tr>}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td className="st-rank" />
-                <td className="st-name">Songs on the site</td>
-                <td className="st-num">{stats.songCount.OP}</td>
-                <td className="st-num">{stats.songCount.ED}</td>
-                <td className="st-num">{stats.songCount.INSERT}</td>
-                <td className="st-num strong">{allSongs}</td>
-                <td className="st-progress" />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {board.map((p, i) => (
+                  <tr key={p.id} className={p.id === myRaterId ? 'me' : ''}>
+                    <td className="st-rank"><span className={`st-place p${i < 3 ? i + 1 : ''}`}>{i + 1}</span></td>
+                    <td className="st-name"><span className="st-ava">{initial(p.name)}</span>{p.name}{p.id === myRaterId && <em className="st-you">you</em>}</td>
+                    {COLS.map(([k]) => <td key={k} className={`st-num ${k === 'total' ? 'strong' : ''}`}>{p[k]}</td>)}
+                    <td className="st-progress">
+                      <span className="st-bar"><i style={{ width: `${allSongs ? Math.min(100, (p.total / allSongs) * 100) : 0}%` }} /></span>
+                      <span className="st-pct">{allSongs ? Math.round((p.total / allSongs) * 100) : 0}%</span>
+                    </td>
+                  </tr>
+                ))}
+                {board.length === 0 && <tr><td colSpan={7} className="empty">No scores yet.</td></tr>}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td className="st-rank" />
+                  <td className="st-name">Songs on the site</td>
+                  <td className="st-num">{stats.songCount.OP}</td>
+                  <td className="st-num">{stats.songCount.ED}</td>
+                  <td className="st-num">{stats.songCount.INSERT}</td>
+                  <td className="st-num strong">{allSongs}</td>
+                  <td className="st-progress" />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+        <Strictness ins={ins} myRaterId={myRaterId} />
+      </div>
 
       <section>
         <div className="st-head">
           <h2 className="st-title">Hall of Fame</h2>
-          <div className="subtabs st-scope">
-            {SCOPES.map((s) => (
-              <button key={s.key} className={scope === s.key ? 'on' : ''} onClick={() => setScope(s.key)}>{s.label}</button>
-            ))}
-          </div>
+          <span className="muted">titles based on averages need {ins[scope].minScores}+ scores</span>
+          <ScopeTabs scope={scope} onChange={setScope} />
         </div>
         <div className="st-grid">
           {awards.map((a) => (
@@ -292,13 +308,12 @@ export default function StatsPage({ data, raters, myRaterId, onPlay }) {
               ) : (
                 <div className="st-none">Not enough scores yet</div>
               )}
-              {a.min && <small className="st-min">needs at least {a.min} scores here</small>}
             </article>
           ))}
         </div>
       </section>
 
-      <Insights ins={ins} myRaterId={myRaterId} onPlay={onPlay} />
+      <SongRankings ins={ins} onPlay={onPlay} />
     </div>
   )
 }

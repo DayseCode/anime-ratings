@@ -641,10 +641,10 @@ table.users tr:last-child td { border-bottom: 0; }
    STATS TAB (leaderboard + hall of fame) - src/components/StatsPage.jsx
    ===================================================================== */
 .stats { padding-top: 1.1429rem; padding-bottom: 3rem; display: flex; flex-direction: column; gap: 2.2857rem; }
-.st-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4286rem 1.1429rem; margin-bottom: 0.7857rem; max-width: 64rem; }
+.st-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4286rem 1.1429rem; margin-bottom: 0.7857rem; }
 .st-title { margin: 0; font-size: 1.3571rem; font-weight: 700; }
 .st-scope.subtabs { margin: 0 0 0 auto; flex-wrap: wrap; }
-.st-wrap { max-width: 64rem; border: 1px solid var(--line); background: var(--panel); border-radius: 1.1429rem; overflow-x: auto; box-shadow: var(--shadow); }
+.st-wrap { border: 1px solid var(--line); background: var(--panel); border-radius: 1.1429rem; overflow-x: auto; box-shadow: var(--shadow); }
 .st-table { width: 100%; border-collapse: collapse; }
 .st-table th, .st-table td { position: static; padding: 0.6429rem 0.9286rem; border-right: 0; border-bottom: 1px solid var(--line); white-space: nowrap; background: transparent; }
 .st-table thead th { background: var(--panel2); color: var(--muted); font-size: 0.9286rem; font-weight: 600; text-align: right; }
@@ -670,7 +670,7 @@ table.users tr:last-child td { border-bottom: 0; }
 .st-pct { margin-left: 0.6429rem; color: var(--muted); font-size: 0.9286rem; font-variant-numeric: tabular-nums; }
 
 .st-s { display: none; } /* short column titles are for phones only */
-.st-grid { max-width: 64rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr)); gap: 1rem; }
+.st-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .st-award { display: flex; flex-direction: column; gap: 0.8571rem; padding: 1.1429rem; border: 1px solid var(--line); background: var(--panel); border-radius: 1.1429rem; box-shadow: var(--shadow); }
 .st-award header { display: flex; gap: 0.8571rem; align-items: flex-start; }
 .st-ico { display: grid; place-items: center; flex: none; width: 4.2857rem; height: 4.2857rem; border-radius: 0.9286rem; background: var(--panel2); border: 1px solid var(--line); font-size: 2.2857rem; line-height: 1; }
@@ -687,19 +687,9 @@ table.users tr:last-child td { border-bottom: 0; }
 .st-rest li::before { content: counter(place); display: grid; place-items: center; flex: none; width: 1.5714rem; height: 1.5714rem; border-radius: 50%; background: var(--panel2); font-size: 0.8571rem; font-weight: 700; }
 .st-rest .st-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .st-none { padding: 0.9286rem; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 0.9286rem; }
-.st-min { margin-top: auto; color: var(--muted); font-size: 0.7857rem; opacity: .8; }
 
 /* ---- wide screens: leaderboard on the left, Hall of Fame on the right (2 columns of cards) ----
    Below 1480px the two sections stay stacked, exactly like before. */
-@media (min-width: 1480px) {
-  .stats { display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 46fr); column-gap: 2.2857rem; align-items: start; max-width: 120rem; }
-  .stats > section > .st-head { min-height: 2.8571rem; max-width: none; }
-  .stats .st-wrap { max-width: none; }
-  .stats .st-grid { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* an odd last card (9 titles = 4 rows of 2 + 1) sits alone, centred under the others */
-  .stats .st-grid > .st-award:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 0.5rem); }
-}
-
 @media (max-width: 760px) {
   .stats { gap: 1.7143rem; padding-top: 0.7143rem; }
   .st-scope.subtabs { margin-left: 0; }
@@ -712,5 +702,4 @@ table.users tr:last-child td { border-bottom: 0; }
   .st-place { width: 1.5rem; height: 1.5rem; font-size: 0.8571rem; }
   .st-l { display: none; } .st-s { display: inline; }
   .st-table .st-num.strong { font-size: 1rem; }
-  .st-grid { grid-template-columns: 1fr; }
 }

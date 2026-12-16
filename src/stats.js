@@ -76,7 +76,7 @@ export function computeStats(data, raters) {
         .sort((x, y) => (aw.order === 'desc' ? aw.get(y) - aw.get(x) : aw.get(x) - aw.get(y)) || y.n - x.n || String(x.name).localeCompare(String(y.name)))
         .slice(0, 3)
         .map((e) => ({ id: e.id, name: e.name, n: e.n, value: aw.get(e) }))
-      return { ...aw, top: ranked, min: aw.needsMin ? min : null }
+      return { ...aw, top: ranked }
     })
   }
 
