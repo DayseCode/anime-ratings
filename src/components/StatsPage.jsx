@@ -83,7 +83,7 @@ function Strictness({ ins, myRaterId }) {
           <tbody>
             {list.map((p, i) => (
               <tr key={p.id} className={p.id === myRaterId ? 'me' : ''}>
-                <td className="st-rank"><span className="st-place">{i + 1}</span></td>
+                <td className="st-rank"><span className={`st-place p${i < 3 ? i + 1 : ''}`}>{i + 1}</span></td>
                 <td className="st-name">
                   <span className="st-ava">{initial(p.name)}</span>{p.name}
                   {p.id === myRaterId && <em className="st-you">you</em>}
@@ -171,7 +171,7 @@ function SongRankings({ ins, onPlay }) {
               <tbody>
                 {spread.map((s, i) => (
                   <tr key={s.id}>
-                    <td className="st-rank"><span className="st-place">{i + 1}</span></td>
+                    <td className="st-rank"><span className={`st-place p${spreadMode === 'wide' && i < 3 ? i + 1 : ''}`}>{i + 1}</span></td>
                     <SongCell s={s} showKind={scope === 'ALL'} onPlay={onPlay} />
                     <td className="st-num st-range">{s.min.toFixed(1)} – {s.max.toFixed(1)}</td>
                     <td className="st-num strong">±{s.std.toFixed(2)}</td>

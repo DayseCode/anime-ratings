@@ -8,16 +8,18 @@ const API_URL = 'https://graphql.animethemes.moe/'
 const QUERY = `query ($q: String!) {
   search(search: $q, first: 10) {
     anime {
-      id
-      year
-      title { romaji }
-      animethemes {
+      data {
         id
-        type
-        sequence
-        slug
-        song { title { romaji } performances { artist { name { main } } } }
-        animethemeentries { version notes videos { nodes { link nc resolution source lyrics subbed overlap } } }
+        year
+        title { romaji }
+        themes {
+          id
+          type
+          sequence
+          slug
+          song { title { romaji } staff { role artist { name { main } } } }
+          entries { version notes videos { nodes { link nc resolution source lyrics subbed overlap } } }
+        }
       }
     }
   }
@@ -34,7 +36,8 @@ async function searchAnime(q) {
   if (!res.ok) throw new Error(`AnimeThemes answered ${res.status}`)
   const { data, errors } = await res.json()
   if (errors?.length) throw new Error(errors[0].message) // GraphQL reports errors with status 200
-  return data.search.anime
+  const a = data.search.anime
+  return Array.isArray(a) ? a : a.data ?? a.nodes ?? [] // the API has changed this shape more than once
 }
 
 const norm = (s) => String(s || '').trim().toLowerCase()
@@ -43,7 +46,7 @@ const norm = (s) => String(s || '').trim().toLowerCase()
 function videoOptions(theme) {
   const seen = new Set()
   const list = []
-  for (const entry of theme.animethemeentries) {
+  for (const entry of theme.entries) {
     for (const v of entry.videos.nodes) {
       if (seen.has(v.link)) continue
       seen.add(v.link)
@@ -66,7 +69,7 @@ function videoOptions(theme) {
 }
 
 function themesOf(anime) {
-  return anime.animethemes
+  return anime.themes
     .filter((t) => t.type === 'OP' || t.type === 'ED')
     .map((t) => ({
       key: t.id,
@@ -74,7 +77,7 @@ function themesOf(anime) {
       slug: t.sequence == null ? t.slug.replace(/^(OP|ED)1/, '$1') : t.slug, // the only OP is called [OP] in our table, not [OP1]
       seq: t.sequence ?? 0,
       song: t.song?.title.romaji || '',
-      artists: [...new Set((t.song?.performances ?? []).map((p) => p.artist.name.main))].join(', '), // a group is listed once per member
+      artists: [...new Set((t.song?.staff ?? []).filter((p) => p.role === 'Performance').map((p) => p.artist.name.main))].join(', '), // a group is listed once per member
       options: videoOptions(t),
     }))
     .sort((a, b) => (a.kind === b.kind ? a.seq - b.seq : a.kind === 'OP' ? -1 : 1))
